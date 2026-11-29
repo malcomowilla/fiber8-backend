@@ -8,9 +8,9 @@ class HotspotPageBuilder
     @router_name = router_name
     @broadcast_override = broadcast_override
   end
-
   def compile(preview: false)
     @preview = preview
+    styles = HotspotPageStyles.new(@design)
     <<~HTML
       <!DOCTYPE html>
       <html lang="en">
@@ -19,7 +19,8 @@ class HotspotPageBuilder
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>#{header["title"] || @settings&.hotspot_name}</title>
         #{google_font_link}
-        <style>#{compiled_css}</style>
+        <style>#{compiled_css}
+        #{styles.css}</style>
       </head>
       <body>
         <div id="app">#{skeleton_html}</div>
@@ -27,6 +28,7 @@ class HotspotPageBuilder
           window.__HOTSPOT_CONFIG__ = #{config_json};
         </script>
         <script>#{compiled_js}</script>
+        <script>#{styles.js}</script>
       </body>
       </html>
     HTML

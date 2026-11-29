@@ -401,7 +401,7 @@ class HotspotSettingsController < ApplicationController
   end
 
   # Whitelist top-level keys but allow free-form nesting underneath.
-  ALLOWED_DESIGN_KEYS = %w[color_scheme theme typography layout header footer features].freeze
+   ALLOWED_DESIGN_KEYS = %w[color_scheme theme typography layout header footer features style].freeze
   ALLOWED_SECTIONS = %w[packages recover voucher mpesa].freeze
 
   def sanitize_page_design(hash)
@@ -410,6 +410,24 @@ class HotspotSettingsController < ApplicationController
     if out["layout"].is_a?(Hash) && out["layout"].key?("section_order")
       out["layout"]["section_order"] =
         Array(out["layout"]["section_order"]).map(&:to_s).uniq & ALLOWED_SECTIONS
+    end
+
+    # Only known preset ids survive; anything else is dropped.
+    if out["style"].is_a?(Hash)
+      preset = out["style"]["preset"].to_s
+      out["style"] = HotspotPageStyles::META.key?(preset) ? { "preset" => preset } : {}
+    else
+      out.delete("style")
+    end
+
+    # Fonts: only Google Fonts CSS URLs, and a plain-text heading font name.
+    if out["typography"].is_a?(Hash)
+      typo = out["typography"].dup
+      url = typo["google_font_url"].to_s
+      typo["google_font_url"] =
+        (url.start_with?("https://fonts.googleapis.com/") && url !~ /["'<>\s]/) ? url : nil
+      typo["heading_font"] = typo["heading_font"].to_s.gsub(/[^A-Za-z0-9 \-]/, "").strip.presence
+      out["typography"] = typo
     end
 
     out
