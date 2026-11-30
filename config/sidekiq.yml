@@ -236,6 +236,7 @@ development:
     router_ping_job:
       class: RouterPingJob
       cron: "*/4 * * * *"
+      
     subscription_expiration_job:
       class: SubscriptionExpirationJob
       cron: "*/5 * * * *"
@@ -246,7 +247,7 @@ development:
       cron: "*/5 * * * *"
 
 
-      hotspot_usage_sampler_job:
+    hotspot_usage_sampler_job:
       class: HotspotUsageSamplerJob
       cron: "*/4 * * * *"
 
