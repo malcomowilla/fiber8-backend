@@ -1,7 +1,8 @@
 # app/jobs/hotspot_usage_sampler_job.rb
 class HotspotUsageSamplerJob
   include Sidekiq::Job
-    queue_as :default
+  
+  queue_as :default
 
 
 
