@@ -1759,7 +1759,9 @@ async function payPackage() {
         async function connectVoucher(code) {
           setStatus('processing', 'Connecting…', 'voucher');
           try {
-            const res = await fetch(api('/api/login_with_hotspot_voucher'), {
+                    const routerQs = cfg.router_name ? '?router=' + encodeURIComponent(cfg.router_name) : '';
+
+            const res = await fetch(api('/api/login_with_hotspot_voucher' + routerQs), {
               method: 'POST', headers, body: JSON.stringify({ voucher: code, mac, ip })
             });
             const data = await res.json();
