@@ -49,12 +49,14 @@ class HotspotAnalyticsController < ApplicationController
 
   def build(days)
     since = (days - 1).days.ago.beginning_of_day
-    routers = NasRouter.all.to_a
-    router_by_name = routers.index_by(&:name)
 
-    packages = HotspotPackage.all.to_a
-    router_of_package = packages.each_with_object({}) { |p, h| h[p.name] = p.nas_router }
+packages = HotspotPackage.all.to_a
+router_of_package = packages.each_with_object({}) { |p, h| h[p.name] = p.nas_router }
 
+# Only the routers attached to hotspot packages
+router_names = router_of_package.values.reject(&:blank?).uniq
+routers = router_names.any? ? NasRouter.where(name: router_names).to_a : []
+router_by_name = routers.index_by(&:name)
     # Every voucher of this tenant (for online filtering) and those used in range.
     all_vouchers = HotspotVoucher.where(account_id: @account.id).select(:id, :voucher, :package, :mac, :phone, :last_logged_in).to_a
     in_range = all_vouchers.select { |v| v.last_logged_in.present? && v.last_logged_in >= since }

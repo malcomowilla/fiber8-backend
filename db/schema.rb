@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_18_192149) do
+ActiveRecord::Schema[7.2].define(version: 2026_11_30_202514) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1576,6 +1576,16 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_18_192149) do
     t.index ["referrer_type", "referrer_id"], name: "index_referral_withdrawals_on_referrer"
   end
 
+  create_table "router_daily_usages", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "router_name", null: false
+    t.date "day", null: false
+    t.bigint "bytes", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "router_name", "day"], name: "idx_router_daily_usage_unique", unique: true
+  end
+
   create_table "router_settings", force: :cascade do |t|
     t.string "router_name"
     t.datetime "created_at", null: false
@@ -1607,6 +1617,14 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_18_192149) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "account_id"
+  end
+
+  create_table "router_user_counters", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "router_name", null: false
+    t.string "username", null: false
+    t.bigint "last_bytes", default: 0, null: false
+    t.index ["account_id", "router_name", "username"], name: "idx_router_user_counters_unique", unique: true
   end
 
   create_table "sessions", force: :cascade do |t|

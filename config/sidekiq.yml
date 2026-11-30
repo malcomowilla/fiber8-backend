@@ -246,6 +246,11 @@ development:
       cron: "*/5 * * * *"
 
 
+      hotspot_usage_sampler_job:
+      class: HotspotUsageSamplerJob
+      cron: "*/4 * * * *"
+
+
       cdr_tenant_tag_job:
       class: CdrTenantTagJob
       cron: "*/4 * * * *"
