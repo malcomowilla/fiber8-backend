@@ -473,6 +473,15 @@ if (username) localStorage.setItem('hotspot_username', username);
         const headers = { 'X-Subdomain': cfg.subdomain, 'Content-Type': 'application/json' };
         const api = (path) => cfg.api_base + path;
 
+        // Where "Start Browsing" (and the auto-redirect) sends the customer.
+        // We don't use $(link-orig) here: on laptops it is usually the OS
+        // captive-portal check URL, which loads a blank page or nothing,
+        // so the customer can't tell they are online. Google proves it.
+        const BROWSE_URL = 'https://www.google.com';
+        function goBrowsing() {
+          window.location.replace(BROWSE_URL);
+        }
+
         // Tries the neutral endpoint first; if the route doesn't exist (404) or
         // the request is blocked, falls back to the legacy path.
         async function fetchWithFallback(primary, fallback, options) {
@@ -1195,7 +1204,7 @@ function renderConnectedScreen() {
   `;
 
   const startBtn = document.getElementById('connected-start-btn');
-  if (startBtn) startBtn.onclick = () => { window.location.href = '$(link-orig)'; };
+  if (startBtn) startBtn.onclick = goBrowsing;
 }
 
 
@@ -1829,7 +1838,7 @@ async function payPackage() {
           state.payStep = 'list';
           renderConnectedScreen();
           setStatus('success', 'Connected! Redirecting…', 'packages');
-          setTimeout(() => { window.location.href = '$(link-orig)'; }, 4000);
+          setTimeout(goBrowsing, 4000);
         }
 
         // ── Autologin / autoreconnect ───────────────────────────────────
@@ -2458,11 +2467,3 @@ function startAdTimers(ad) {
     JS
   end
 end
-
-
-
-
-
-
-
-
