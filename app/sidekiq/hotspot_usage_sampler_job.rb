@@ -68,21 +68,24 @@ end
   end
 
   # => { "voucher" => lifetime_bytes } or nil if the router is unreachable
-  def fetch_users(nas)
+  
+
+    def fetch_users(nas)
     client = RouterosApiClient.new(nas.ip_address, nas.username.to_s, nas.password.to_s, timeout: 8)
     client.connect
     users  = client.talk(['/ip/hotspot/user/print',   '=.proplist=name,bytes-in,bytes-out'])
                    .select { |s| s.first == '!re' }.map { |s| to_h(s) }
     active = client.talk(['/ip/hotspot/active/print', '=.proplist=user,bytes-in,bytes-out'])
                    .select { |s| s.first == '!re' }.map { |s| to_h(s) }
-    act = active.index_by { |a| a['user'] }
+
+    live = Hash.new(0)
+    active.each { |a| live[a['user']] += a['bytes-in'].to_i + a['bytes-out'].to_i }
 
     users.each_with_object({}) do |u, h|
-      a = act[u['name']]
-      h[u['name']] = [u['bytes-in'].to_i + u['bytes-out'].to_i,
-                      a ? a['bytes-in'].to_i + a['bytes-out'].to_i : 0].max
+      h[u['name']] = u['bytes-in'].to_i + u['bytes-out'].to_i + live[u['name']]
     end
-  rescue
+  rescue => e
+    Rails.logger.error "UsageSampler fetch_users #{nas.name}: #{e.class} #{e.message}"
     nil
   ensure
     client&.close
