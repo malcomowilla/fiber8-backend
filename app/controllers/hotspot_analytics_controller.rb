@@ -183,13 +183,63 @@ router_by_name = routers.index_by(&:name)
       session_length: session_length,
       plan_performance: plan_performance,
       heaviest_devices: heaviest_devices,
-      top_spenders: top_spenders
+      top_spenders: top_spenders,
+      data_usage: data_usage(routers)
     }
   end
 
   # MikroTik keeps lifetime counters per hotspot user (bytes-in/out, uptime),
   # not per-day history. So a voucher counts in the range when its
   # last_logged_in is inside it, and each such voucher is one "session".
+  # 
+
+
+
+  # Data used per router: today / week / month / 90 days / year, plus monthly and daily series
+  def data_usage(routers)
+    today       = Time.zone.today
+    year_start  = today.beginning_of_year
+    week_start  = today.beginning_of_week
+    month_start = today.beginning_of_month
+    d90_start   = today - 89
+    from        = [year_start, d90_start].min
+
+    rows = RouterDailyUsage.where(account_id: @account.id)
+                           .where('day >= ?', from)
+                           .group(:router_name, :day).sum(:bytes)
+
+    blank = -> { { today: 0, week: 0, month: 0, d90: 0, year: 0, months: Array.new(12, 0), daily: Array.new(90, 0) } }
+    per_router = Hash.new { |h, k| h[k] = blank.call }
+    totals = blank.call
+
+    rows.each do |(name, day), bytes|
+      day = day.to_date
+      bytes = bytes.to_i
+      [per_router[name], totals].each do |t|
+        t[:today] += bytes if day == today
+        t[:week]  += bytes if day >= week_start
+        t[:month] += bytes if day >= month_start
+        t[:d90]   += bytes if day >= d90_start
+        t[:daily][(day - d90_start).to_i] += bytes if day >= d90_start && day <= today
+        if day >= year_start
+          t[:year] += bytes
+          t[:months][day.month - 1] += bytes
+        end
+      end
+    end
+
+    {
+      tracking_since: RouterDailyUsage.where(account_id: @account.id).minimum(:day)&.iso8601,
+      daily_start: d90_start.iso8601,
+      totals: totals,
+      routers: routers.map { |r| { name: r.name }.merge(per_router[r.name]) }
+                      .sort_by { |r| -r[:year] }
+    }
+  end
+
+
+
+
   def native_usage(all_vouchers, in_range, router_by_name, router_of_package)
     voucher_names = all_vouchers.map(&:voucher).to_set
     range_by_name = in_range.index_by(&:voucher)
