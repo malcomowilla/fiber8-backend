@@ -2117,6 +2117,8 @@ end
 
 
 
+class LoyaltyError < StandardError; end
+
 def loyalty_rewards
   tenant = ActsAsTenant.current_tenant
   setting = HotspotLoyaltySetting.find_by(account_id: tenant.id)
@@ -2196,9 +2198,14 @@ rescue LoyaltyError => e
   render json: { error: e.message }, status: :unprocessable_entity
 end
 
-Add these private helpers:
 
-ruby
+  
+  private
+    def set_hotspot_voucher
+      @hotspot_voucher = HotspotVoucher.find_by_id(params[:id])
+    end
+
+
 def loyalty_cost(pkg)
   pkg.loyalty_points_cost.presence || pkg.price.to_i
 end
@@ -2210,33 +2217,6 @@ def loyalty_point_for(phone)
   HotspotLoyaltyPoint.where(account_id: ActsAsTenant.current_tenant.id,
     phone: ["0#{last9}", "254#{last9}", "+254#{last9}", last9]).order(balance: :desc).first
 end
-
-
-
-
-
-
-
-  
-  private
-    def set_hotspot_voucher
-      @hotspot_voucher = HotspotVoucher.find_by_id(params[:id])
-    end
-
-
-
-    def loyalty_cost(pkg)
-  pkg.loyalty_points_cost.presence || pkg.price.to_i
-end
-
-def loyalty_point_for(phone)
-  digits = phone.to_s.gsub(/\D/, '')
-  return nil if digits.length < 9
-  last9 = digits[-9..]
-  HotspotLoyaltyPoint.where(account_id: ActsAsTenant.current_tenant.id,
-    phone: ["0#{last9}", "254#{last9}", "+254#{last9}", last9]).order(balance: :desc).first
-end
-
 
 def calculate_expiration_login(package, voucher_created, account_id)
    hotspot_package = HotspotPackage.find_by(name: package, 
@@ -2805,7 +2785,6 @@ def validity_for_mikrotik(pkg)
     "0s"
   end
 end
-
 
 
 
