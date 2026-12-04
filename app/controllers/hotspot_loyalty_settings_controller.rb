@@ -28,7 +28,40 @@ class HotspotLoyaltySettingsController < ApplicationController
     end
   end
 
+
+
+
+
+  def rewards
+  render json: reward_rows
+end
+
+def update_rewards
+  items = params.permit(rewards: [:id, :loyalty_redeemable, :loyalty_points_cost])[:rewards] || []
+  items.each do |r|
+    pkg = HotspotPackage.find_by(id: r[:id], account_id: @account.id) or next
+    cost = r[:loyalty_points_cost].presence&.to_i
+    pkg.update_columns(
+      loyalty_redeemable: ActiveModel::Type::Boolean.new.cast(r[:loyalty_redeemable]),
+      loyalty_points_cost: (cost && cost > 0 ? cost : nil)
+    )
+  end
+  render json: reward_rows
+end
+
   private
+
+
+
+  def reward_rows
+  HotspotPackage.where(account_id: @account.id)
+                .where(enable_free_trial: [false, nil]).order(:price)
+                .map { |p| { id: p.id, name: p.name, price: p.price.to_i,
+                             valid: "#{p.validity} #{p.validity_period_units}",
+                             loyalty_redeemable: p.loyalty_redeemable,
+                             loyalty_points_cost: p.loyalty_points_cost } }
+end
+
 
   def loyalty_params
     params.permit(:enabled, :earn_rate_percent, :max_points,

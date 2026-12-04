@@ -218,9 +218,13 @@ resources :nas_routers, path: 'nas_routers' do
 end
 
 
-  # ── Call center ──
-  # 
-  #
+get   '/api/hotspot_loyalty_rewards',  to: 'hotspot_loyalty_settings#rewards'
+patch '/api/hotspot_loyalty_rewards',  to: 'hotspot_loyalty_settings#update_rewards'
+get   '/api/allow_get_loyalty_rewards', to: 'hotspot_vouchers#loyalty_rewards'
+post  '/api/claim_loyalty_reward',      to: 'hotspot_vouchers#claim_loyalty_reward'
+
+
+
   get  '/api/call_center/ivr_inbound',          to: 'call_center_ivr#inbound'
   get  '/api/call_center/ivr_audio',            to: 'call_center_ivr#audio'
   post '/api/call_center/ivr_recording_upload', to: 'call_center_ivr#upload'

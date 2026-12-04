@@ -7,7 +7,8 @@ load_and_authorize_resource except: [:login_with_hotspot_voucher,
  :make_payment, :check_payment_status, :payment_and_conected_status,
  :login_with_receipt_number, :calculate_expiration_login_with_voucher,
  :create_voucher_radcheck, :receipt_number_status, :stk_push_status,
-  :payment_reference_status, :transaction_status_result, :recover_session
+  :payment_reference_status, :transaction_status_result, :recover_session,
+  :loyalty_rewards, :claim_loyalty_reward
 ]
 
 
@@ -1263,148 +1264,6 @@ end
 
 
 
-# def make_payment
-# host = request.headers['X-Subdomain']
-
-# plan = ActsAsTenant.current_tenant&.hotspot_and_dial_plan
-
-#   expired_pppoe = plan&.expiry.present? && plan.expiry <= Time.current
-
-
-
-#   if expired_pppoe
-#     return render json: { error: 'License has expired'}, status: 422  
-#   end
-
-#   phone_number = params[:phone_number]
-
-# if phone_number.blank?
-#     return render json: { error: 'Phone number is required to make a payment' }, status: :unprocessable_entity
-#   end
-
-#   amount = params[:amount]
-#   shortcode = ActsAsTenant.current_tenant&.hotspot_mpesa_setting.short_code || ENV['B2C_SHORTCODE']
-#   passkey = ActsAsTenant.current_tenant&.hotspot_mpesa_setting.passkey || ENV['PASSKEY']
-#   consumer_key = ActsAsTenant.current_tenant&.hotspot_mpesa_setting.consumer_key || ENV['CONSUMER_KEY']
-#   consumer_secret = ActsAsTenant.current_tenant&.hotspot_mpesa_setting.consumer_secret || ENV['CONSUMER_SECRET']
-
-# #   session_id = rand(100000..999999).to_s
-# # TemporarySession.create!(
-# #   session: session_id,
-# #   ip: params[:ip],    
-# # )
-
-# session_id = rand(100000..999999).to_s
-
-
-
-#  tuma_setting = TumaSetting.find_by(account_id: ActsAsTenant.current_tenant.id)
-#   use_tuma = tuma_setting&.enabled && tuma_setting.use_for_hotspot
-
-
-
-
-#   if use_tuma
-#     full_domain = request.headers['X-Domain']
-#     base_domain = full_domain.to_s.split('.').last(3).join('.') if full_domain.present?
-#     platform_domain = base_domain == "owitech.co.ke" ? "owitech.co.ke" : "aitechs.co.ke"
-#     callback_url = "https://#{host}.#{platform_domain}/api/tuma/hotspot_callback/#{session_id}"
-
-#     result = TumaService.initiate_stk_push(
-#       tuma_setting, amount: amount, phone: phone_number,
-#       callback_url: callback_url, description: "Hotspot package #{params[:package]}"
-#     )
-
-#     if result[:success]
-#       checkout_request_id = result[:response]['checkout_request_id']
-#       session.update!(checkout_request_id: checkout_request_id)
-#       HotspotMpesaRevenue.create!(voucher: voucher_code, amount: amount, payment_method: 'Tuma',
-#         phone_number: phone_number, status: 'Pending', checkout_request_id: checkout_request_id)
-#       return render json: { message: 'Please check your phone to complete the payment', checkout_request_id: checkout_request_id }
-#     else
-#       return render json: { error: result[:error] || 'Failed to initiate Tuma payment' }, status: :unprocessable_entity
-#     end
-#   end
-
-
-#       hotspot_payment = MpesaService.initiate_stk_push(phone_number, 
-#       amount,
-#        shortcode,  passkey,
-#         consumer_key, consumer_secret, host,voucher_code,session_id
-#       )
-  
-#  stk_response = hotspot_payment[:response]
-#  checkout_request_id = stk_response['CheckoutRequestID']
-# #  merchant_request_id = stk_response['MerchantRequestID']
-
-
-
-
-
-# session = TemporarySession.find_or_initialize_by(ip: params[:ip],
-# session: session_id,
-# paid: false, 
-# connected: false,
-# hotspot_package: params[:package],
-# voucher_code: voucher_code,
-# phone_number: phone_number,
-# mac: params[:mac],
-# status: 'pending',
-# checkout_request_id: checkout_request_id,
-#  payment_gateway: use_tuma ? 'tuma' : 'mpesa'
-
-# )
-
-
-
-
-
-# session.save!
-
-
-
-#       if hotspot_payment[:success]
-# # voucher_record = HotspotVoucher.create!(
-# #   package: params[:package],
-# #   phone: phone_number,
-# #   voucher: voucher_code,
-# #   mac: params[:mac],
-# #   ip: params[:ip],
-# #   checkout_request_id: checkout_request_id,
-# #   merchant_request_id: merchant_request_id,
-
-# #   payment_status: 'pending'
-
-# # )
-
-# # create_voucher_radcheck(voucher_code, params[:package], 
-# # voucher_record.account_id)
-
-# # calculate_expiration(params[:package], voucher_record)
-
-
-# HotspotMpesaRevenue.create!(
-#   voucher: voucher_code,
-#   amount: amount,
-#   payment_method: "Mpesa",
-#   phone_number: phone_number,
-#   status: "Pending",
-#   checkout_request_id: checkout_request_id
-# )
-
-
-
-#         render json: {
-#           message: 'Please check your phone to complete the payment',
-#           checkout_request_id: checkout_request_id
-#         }
-#       else
-#         render json: { error: 'Failed to initiate payment' }, status: :unprocessable_entity
-#       end
-# end
-
-
-
 def payment_reference_status
   reference = params[:reference] || params[:checkout_request_id]
   revenue = HotspotMpesaRevenue.find_by(checkout_request_id: reference)
@@ -1423,150 +1282,6 @@ end
 
 
 
-
-# def make_payment
-#   host = request.headers['X-Subdomain']
-
-#   plan = ActsAsTenant.current_tenant&.hotspot_and_dial_plan
-#   expired_pppoe = plan&.expiry.present? && plan.expiry <= Time.current
-
-#   if expired_pppoe
-#     return render json: { error: 'License has expired'}, status: 422  
-#   end
-
-#   phone_number = params[:phone_number]
-#   if phone_number.blank?
-#     return render json: { error: 'Phone number is required to make a payment' }, status: :unprocessable_entity
-#   end
-
-#   amount = params[:amount]
-#   shortcode = ActsAsTenant.current_tenant&.hotspot_mpesa_setting&.short_code || ENV['B2C_SHORTCODE']
-#   passkey = ActsAsTenant.current_tenant&.hotspot_mpesa_setting&.passkey || ENV['PASSKEY']
-#   consumer_key = ActsAsTenant.current_tenant&.hotspot_mpesa_setting&.consumer_key || ENV['CONSUMER_KEY']
-#   consumer_secret = ActsAsTenant.current_tenant&.hotspot_mpesa_setting&.consumer_secret || ENV['CONSUMER_SECRET']
-
-#   voucher_code = generate_voucher_code
-#   session_id = rand(100000..999999).to_s
-
-#   tuma_setting = TumaSetting.find_by(account_id: ActsAsTenant.current_tenant.id)
-
-#   active_gateway = PaymentGatewaySetting.active_gateway_for(ActsAsTenant.current_tenant.id, 'hotspot')
-
-#   tuma_setting = TumaSetting.find_by(account_id: ActsAsTenant.current_tenant.id)
-#   use_tuma = active_gateway == 'tuma' && tuma_setting&.enabled
-
-#   paystack_setting = PaystackSetting.find_by(account_id: ActsAsTenant.current_tenant.id)
-#   use_paystack = active_gateway == 'paystack' && paystack_setting&.enabled
-
-#   gateway_label = use_tuma ? 'tuma' : (use_paystack ? 'paystack' : 'mpesa')
-
-#   temp_session = TemporarySession.find_or_initialize_by(
-#     ip: params[:ip], session: session_id, paid: false, connected: false,
-#     hotspot_package: params[:package], voucher_code: voucher_code,
-#     phone_number: phone_number, mac: params[:mac], status: 'pending',
-#     payment_gateway: gateway_label
-#   )
-
-
-#   if use_paystack
-#     reference = "hotspot_#{session_id}_#{voucher_code}"
-
-#     result = PaystackService.initiate_mobile_money_charge(
-#       paystack_setting, amount: amount, phone: phone_number, email: nil,
-#       reference: reference, metadata: { package: params[:package], session_id: session_id }
-#     )
-
-#     if result[:success]
-#       temp_session.update!(checkout_request_id: reference)
-#       HotspotMpesaRevenue.create!(
-#         voucher: voucher_code, amount: amount, payment_method: 'Paystack',
-#         phone_number: phone_number, status: 'Pending', checkout_request_id: reference
-#       )
-#       return render json: {
-#         message: result[:display_text].presence || 'Please check your phone to complete the payment',
-#         checkout_request_id: reference
-#       }
-#     else
-#       return render json: { error: result[:error] || 'Failed to initiate Paystack payment' }, status: :unprocessable_entity
-#     end
-#   end
-  
-
-#   if use_tuma
-#     full_domain = request.headers['X-Domain']
-#     base_domain = full_domain.to_s.split('.').last(3).join('.') if full_domain.present?
-#     platform_domain = base_domain == "owitech.co.ke" ? "owitech.co.ke" : "aitechs.co.ke"
-#     callback_url = "https://#{host}.#{platform_domain}/api/tuma/hotspot_callback/#{session_id}"
-
-#     result = TumaService.initiate_stk_push(
-#       tuma_setting, 
-#       amount: amount, 
-#       phone: phone_number,
-#       callback_url: callback_url, 
-#       description: "Hotspot package #{params[:package]}"
-#     )
-
-#     if result[:success]
-#       checkout_request_id = result[:response]['checkout_request_id']
-#       # ✅ NOW THIS WORKS
-#       temp_session.update!(checkout_request_id: checkout_request_id)
-      
-#       HotspotMpesaRevenue.create!(
-#         voucher: voucher_code, 
-#         amount: amount, 
-#         payment_method: 'Tuma',
-#         phone_number: phone_number, 
-#         status: 'Pending', 
-#         checkout_request_id: checkout_request_id
-#       )
-      
-#       return render json: { 
-#         message: 'Please check your phone to complete the payment', 
-#         checkout_request_id: checkout_request_id 
-#       }
-#     else
-#       return render json: { error: result[:error] || 'Failed to initiate Tuma payment' }, status: :unprocessable_entity
-#     end
-#   end
-
-#   # Fallback to M-Pesa
-#   hotspot_payment = MpesaService.initiate_stk_push(
-#     phone_number, 
-#     amount,
-#     shortcode,  
-#     passkey,
-#     consumer_key, 
-#     consumer_secret, 
-#     host,
-#     voucher_code,
-#     session_id
-#   )
-  
-#   stk_response = hotspot_payment[:response]
-#   checkout_request_id = stk_response['CheckoutRequestID']
-
-#   # ✅ USE temp_session, not session
-#   temp_session.checkout_request_id = checkout_request_id
-#   temp_session.save!
-
-#   if hotspot_payment[:success]
-#     HotspotMpesaRevenue.create!(
-#       voucher: voucher_code,
-#       amount: amount,
-#       payment_method: "Mpesa",
-#       phone_number: phone_number,
-#       status: "Pending",
-#       checkout_request_id: checkout_request_id
-#     )
-
-#     render json: {
-#       message: 'Please check your phone to complete the payment',
-#       checkout_request_id: checkout_request_id
-#     }
-#   else
-#     render json: { error: 'Failed to initiate payment' }, status: :unprocessable_entity
-#   end
-# end
 
 
 
@@ -1830,46 +1545,6 @@ current_user: current_user)
 end
 
 
-
-#   def create
-
-#   if params[:package].blank?
-#     render json: { error: "hotspot package is required" }, status: :unprocessable_entity
-#     return
-#   end
-
-#   if params[:package].blank?
-#         render json: { error: "hotspot package is required" }, status: :unprocessable_entity
-#         return
-#       end
-  
-
-#       @hotspot_voucher = HotspotVoucher.new(
-#       package: params[:package],
-#       shared_users: params[:shared_users],
-#       phone: params[:phone],
-#     )
-
-      
-#     ActivtyLog.create(action: 'create', ip: request.remote_ip,
-#  description: "Created hotspot voucher #{@hotspot_voucher.voucher}",
-#           user_agent: request.user_agent, user: current_user.username || current_user.email,
-#            date: Time.current)
-
-     
-#       create_voucher_radcheck(@hotspot_voucher.voucher, @hotspot_voucher.package)
-     
-#       calculate_expiration(params[:package], @hotspot_voucher)
-#         if @hotspot_voucher.save
-
-#           render json: @hotspot_voucher, status: :created
-
-          
-#         else
-#           render json: @hotspot_voucher.errors, status: :unprocessable_entity 
-#         end
-    
-#   end
 
 def create
   if params[:package].blank?
@@ -2365,80 +2040,7 @@ rescue => e
   render json: { error: "Bulk sync failed: #{e.message}" }, status: :unprocessable_entity
 end
 
-# def login_with_hotspot_voucher
 
-  
-
-# Rails.logger.info "voucher ip#{params[:ip]}"
-  
-#   return render json: { error: 'voucher is required' }, status: :bad_request unless params[:voucher].present?
-
-#   # Get client IP
-#   client_ip = request.remote_ip
-
-#  host = request.headers['X-Subdomain']
-#  account = Account.find_by(subdomain: host)
-
-#   # Find the voucher in the database
-#   @hotspot_voucher = HotspotVoucher.find_by(voucher: params[:voucher])
-#   return render json: { error: 'Invalid voucher' }, status: :not_found unless @hotspot_voucher
-
-
-#       if @hotspot_voucher.expiration.present? && @hotspot_voucher.expiration < Time.current
-#       return render json: { error: 'Voucher expired' }, status: :forbidden
-#     end
-
-#   active_sessions = get_active_sessions(params[:voucher])
-# @shared_users = HotspotPackage.find_by(name: @hotspot_voucher.package).shared_users.to_i
-
-  
-#   if active_sessions.any?
-#     active_voucher_sessions = active_sessions.select { |session| session.include?(params[:voucher]) }
-  
-#     if active_voucher_sessions.count >= @shared_users
-#       return render json: { error: "Voucher is already used by another user, the maximum number of allowed device => #{@shared_users}" }, status: :forbidden
-#     end
-#   end
-  
- 
-#       nas_routers = NasRouter.where(account_id: account.id)
-
-#       nas_routers.each do |nas_router|
-        
-#     router_ip_address = nas_router.ip_address
-#     router_password = nas_router.password
-#     router_username = nas_router.username
-
-
-#   command = "/ip hotspot active login user=#{params[:voucher]} password=#{params[:voucher]} ip=#{params[:ip]}"
-
-#   begin
-#     Net::SSH.start(router_ip_address,  router_username, password: router_password, verify_host_key: :never) do |ssh|
-#       output = ssh.exec!(command)
-#       if output.include?('failure')
-#         return render json: { error: "Login failed: #{output}" }, status: :unauthorized
-#       else
-#         @hotspot_voucher.update(status: 'used')
-#         return render json: {
-#           message: 'Connected successfully',
-#           device_ip: params[:ip],
-#           response: output,
-#            username:  @hotspot_voucher.voucher,
-#         expiration:  @hotspot_voucher.expiration.strftime("%B %d, %Y at %I:%M %p"),
-#         package:  @hotspot_voucher.package
-#         }, status: :ok
-#       end
-#     end
-#   rescue Net::SSH::AuthenticationFailed
-#     render json: { error: 'SSH authentication failed' }, status: :unauthorized
-#   rescue StandardError => e
-#     render json: { error: "Failed to log in device", message: e.message }, status: :internal_server_error
-#   end
-#       end
-
-        
-# end
- 
 
 
 def login_with_hotspot_voucher
@@ -2511,6 +2113,110 @@ end
 
 
 
+
+
+
+
+def loyalty_rewards
+  tenant = ActsAsTenant.current_tenant
+  setting = HotspotLoyaltySetting.find_by(account_id: tenant.id)
+  return render json: { enabled: false } unless setting&.enabled
+
+  balance = loyalty_point_for(params[:phone])&.balance.to_i
+  rewards = HotspotPackage.where(enabled: true, loyalty_redeemable: true).order(:price).map do |p|
+    cost = loyalty_cost(p)
+    { id: p.id, name: p.name, valid: "#{p.validity} #{p.validity_period_units}",
+      cost: cost, can_claim: balance >= cost, short_by: [cost - balance, 0].max }
+  end
+  render json: { enabled: rewards.any?, balance: balance, rewards: rewards }
+end
+
+def claim_loyalty_reward
+  tenant = ActsAsTenant.current_tenant
+  phone  = params[:phone_number].to_s
+  ip, mac = params[:ip], params[:mac]
+
+  if HotspotBlockedNumber.blocked?(tenant.id, phone: phone, mac: mac)
+    return render json: { error: 'This number cannot use hotspot access on this network.' }, status: :forbidden
+  end
+  unless HotspotLoyaltySetting.find_by(account_id: tenant.id)&.enabled
+    return render json: { error: 'Points are not available right now.' }, status: :unprocessable_entity
+  end
+
+  package = HotspotPackage.find_by(id: params[:package_id], enabled: true, loyalty_redeemable: true)
+  return render json: { error: 'That reward is no longer available.' }, status: :not_found unless package
+  router = NasRouter.find_by(name: params[:router])
+  return render json: { error: 'Router not found' }, status: :unprocessable_entity unless router
+
+  cost = loyalty_cost(package)
+  voucher = nil
+
+  ActiveRecord::Base.transaction do
+    point = loyalty_point_for(phone)&.lock!
+    raise LoyaltyError, 'Not enough points for this reward.' unless point && point.balance >= cost
+
+    point.update!(balance: point.balance - cost)
+    point.hotspot_loyalty_activities.create!(
+      kind: 'claim', points: -cost, balance_after: point.balance, amount: package.price
+    )
+    voucher = HotspotVoucher.create!(
+      package: package.name, hotspot_package_id: package.id, phone: phone,
+      voucher: generate_voucher_code, mac: mac, ip: ip,
+      account_id: tenant.id, status: 'active'
+    )
+  end
+
+  calculate_expiration_login_with_voucher(package, voucher, tenant.id)
+  voucher_expiration = HotspotSetting.find_by(account_id: tenant.id)&.voucher_expiration
+  if router_uses_radius?
+    if voucher_expiration == 'Real-time expiration'
+      create_voucher_radcheck(voucher.voucher, package.name, tenant.id)
+    else
+      create_voucher_radcheck_accumulated_sessions(voucher.voucher, package.name, tenant.id)
+    end
+  elsif voucher_expiration == 'Real-time expiration'
+    sync_voucher_natively(voucher)
+  else
+    sync_voucher_natively_realtime_expiration(voucher)
+  end
+
+  result = hotspot_active_login(router, ip: ip, mac: mac, user: voucher.voucher)
+  if result[:success]
+    voucher.update!(status: 'used', last_logged_in: Time.current, ip: result[:ip],
+                    used_voucher: true, login_by: 'Loyalty Points')
+  end
+
+  render json: {
+    connected: result[:success], username: voucher.voucher, package: package.name,
+    expiration: voucher.reload.expiration&.strftime("%B %d, %Y at %I:%M %p"),
+    message: result[:success] ? 'Connected successfully' :
+             "Reward claimed! Your voucher code is #{voucher.voucher}. Enter it under “Have a Voucher?”."
+  }
+rescue LoyaltyError => e
+  render json: { error: e.message }, status: :unprocessable_entity
+end
+
+Add these private helpers:
+
+ruby
+def loyalty_cost(pkg)
+  pkg.loyalty_points_cost.presence || pkg.price.to_i
+end
+
+def loyalty_point_for(phone)
+  digits = phone.to_s.gsub(/\D/, '')
+  return nil if digits.length < 9
+  last9 = digits[-9..]
+  HotspotLoyaltyPoint.where(account_id: ActsAsTenant.current_tenant.id,
+    phone: ["0#{last9}", "254#{last9}", "+254#{last9}", last9]).order(balance: :desc).first
+end
+
+
+
+
+
+
+
   
   private
     def set_hotspot_voucher
@@ -2518,6 +2224,18 @@ end
     end
 
 
+
+    def loyalty_cost(pkg)
+  pkg.loyalty_points_cost.presence || pkg.price.to_i
+end
+
+def loyalty_point_for(phone)
+  digits = phone.to_s.gsub(/\D/, '')
+  return nil if digits.length < 9
+  last9 = digits[-9..]
+  HotspotLoyaltyPoint.where(account_id: ActsAsTenant.current_tenant.id,
+    phone: ["0#{last9}", "254#{last9}", "+254#{last9}", last9]).order(balance: :desc).first
+end
 
 
 def calculate_expiration_login(package, voucher_created, account_id)
@@ -3089,138 +2807,7 @@ def validity_for_mikrotik(pkg)
 end
 
 
-# def delete_voucher_natively(voucher)
-#   package = HotspotPackage.find_by(
-#     name: voucher.package,
-#     account_id: voucher.account_id
-#   )
 
-#   nas = NasRouter.find_by(name: package&.nas_router)
-
-#   return {
-#     success: false,
-#     error: "No router specified or router not found"
-#   } unless nas
-
-#   begin
-#     base_url = "http://#{nas.ip_address}/rest/ip/hotspot/user"
-
-#     # ---------------------------------------------------------
-#     # 1. Disconnect active session first
-#     # ---------------------------------------------------------
-#     active_sessions = get_active_sessions(voucher.voucher)
-
-#     active_sessions.to_a.each do |session|
-#       session_id = session[".id"]
-#       next unless session_id.present?
-
-#       encoded_session_id =
-#         URI::DEFAULT_PARSER.escape(session_id.to_s)
-
-#       RestClient::Request.execute(
-#         method: :delete,
-#         url: "http://#{nas.ip_address}/rest/ip/hotspot/active/#{encoded_session_id}",
-#         user: nas.username.to_s,
-#         password: nas.password.to_s,
-#         timeout: 5,
-#         open_timeout: 3
-#       )
-#     end
-
-#     # ---------------------------------------------------------
-#     # 2. Get all hotspot users
-#     # ---------------------------------------------------------
-#     response = RestClient::Request.execute(
-#       method: :get,
-#       url: base_url,
-#       user: nas.username.to_s,
-#       password: nas.password.to_s,
-#       headers: {
-#         accept: :json
-#       },
-#       timeout: 10,
-#       open_timeout: 5
-#     )
-
-#     users = JSON.parse(response.body)
-
-#     # ---------------------------------------------------------
-#     # 3. Find the MikroTik user by voucher name
-#     # ---------------------------------------------------------
-#     hotspot_user = users.find do |user|
-#       user["name"].to_s == voucher.voucher.to_s
-#     end
-
-#     # User doesn't exist on MikroTik anymore
-#     return { success: true } unless hotspot_user
-
-#     # ---------------------------------------------------------
-#     # 4. Get MikroTik internal resource ID
-#     # ---------------------------------------------------------
-#     user_id = hotspot_user[".id"]
-
-#     unless user_id.present?
-#       return {
-#         success: false,
-#         error: "MikroTik hotspot user found but has no .id"
-#       }
-#     end
-
-#     Rails.logger.info(
-#       "Deleting MikroTik hotspot user '#{voucher.voucher}' with .id=#{user_id}"
-#     )
-
-#     # ---------------------------------------------------------
-#     # 5. Delete using MikroTik .id
-#     # ---------------------------------------------------------
-#     encoded_user_id =
-#       URI::DEFAULT_PARSER.escape(user_id.to_s)
-
-#     RestClient::Request.execute(
-#       method: :delete,
-#       url: "#{base_url}/#{encoded_user_id}",
-#       user: nas.username.to_s,
-#       password: nas.password.to_s,
-#       headers: {
-#         content_type: :json
-#       },
-#       timeout: 5,
-#       open_timeout: 3
-#     )
-
-#     { success: true }
-
-#   rescue RestClient::NotFound
-#     # Already deleted from MikroTik
-#     { success: true }
-
-#   rescue RestClient::Exceptions::Timeout, Errno::ETIMEDOUT
-#     {
-#       success: false,
-#       error: "Router #{nas.ip_address} timed out"
-#     }
-
-#   rescue Errno::ECONNREFUSED,
-#          Errno::EHOSTUNREACH,
-#          SocketError => e
-#     {
-#       success: false,
-#       error: "Router #{nas.ip_address} unreachable: #{e.message}"
-#     }
-
-#   rescue RestClient::ExceptionWithResponse => e
-#     {
-#       success: false,
-#       error: e.response&.body.presence || e.message
-#     }
-
-#   rescue => e
-#     {
-#       success: false,
-#       error: e.message
-#     }
-#   end
-# end
 
 
 

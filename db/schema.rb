@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_30_202514) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_04_140750) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -780,6 +780,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_202514) do
     t.integer "idle_timeout_value"
     t.string "idle_timeout_unit"
     t.integer "idle_timeout_seconds"
+    t.boolean "loyalty_redeemable", default: false, null: false
+    t.integer "loyalty_points_cost"
     t.index ["enabled"], name: "index_hotspot_packages_on_enabled"
     t.index ["name"], name: "index_hotspot_packages_on_name"
   end

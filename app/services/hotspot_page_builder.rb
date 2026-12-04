@@ -44,7 +44,7 @@ class HotspotPageBuilder
   def features = @design["features"] || {}
 
 
-    DEFAULT_SECTION_ORDER = %w[packages recover voucher mpesa].freeze
+    DEFAULT_SECTION_ORDER = %w[packages recover voucher mpesa loyalty].freeze
 
 # Saved order first; anything missing is appended so no section can vanish.
 def section_order
@@ -384,6 +384,17 @@ end
       .broadcast.info     { background: color-mix(in srgb, #0ea5e9 20%, var(--surface)); border-color: #0ea5e9; }
       .broadcast.warning  { background: color-mix(in srgb, #f59e0b 22%, var(--surface)); border-color: #f59e0b; }
       .broadcast.critical { background: color-mix(in srgb, #ef4444 22%, var(--surface)); border-color: #ef4444; }
+      .loy-balance { display:flex; align-items:baseline; gap:6px; margin-bottom:12px; font-size:15px; }
+.loy-balance strong { font-size:32px; font-weight:800; color:var(--text); }
+.loy-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px;
+           border-radius:14px; margin-bottom:8px; color:var(--text);
+           border:1px solid color-mix(in srgb, var(--text) 25%, transparent); }
+.loy-row small { font-size:13px; }
+.loy-btn { padding:10px 14px; border-radius:10px; border:none; font-weight:800; font-size:14px; cursor:pointer;
+           color:var(--on-btn); background:linear-gradient(135deg, var(--btn-primary), var(--btn-secondary)); }
+.loy-lock { font-size:13px; font-weight:700; opacity:.85; }
+
+
 
     CSS
   end
@@ -526,7 +537,7 @@ if (username) localStorage.setItem('hotspot_username', username);
         // wipe the other boxes.
 
 
-          let state = { tab: 'main', packages: [], packagesLoaded: false, promos: [], selected: null, payStep: 'list', status: null, statusFor: null, message: '', tvPlans: [], tvPlansLoaded: false, tvSelected: null, tvMac: '', tvPhone: '', voucherInput: '', recoverPhone: '', txCode: '' };
+          let state = { tab: 'main', packages: [], packagesLoaded: false, promos: [], selected: null, payStep: 'list', status: null, statusFor: null, message: '', tvPlans: [], tvPlansLoaded: false, tvSelected: null, tvMac: '', tvPhone: '', voucherInput: '', recoverPhone: '', txCode: '', loyalty: null, loyaltyChecked: false, loyaltyPhone: localStorage.getItem('hotspot_phone') || '', loyaltyConfirm: null };
 
 let queryModal = { status: null, message: '' };
 let connectedInfo = null;
@@ -581,6 +592,72 @@ let broadcast = null;
           return '<span class="footer-support">' + label + '</span>' + phoneHtml +
             (cfg.hotspot_email ? ' · ' + cfg.hotspot_email : '');
         }
+
+
+async function loadLoyalty(phone) {
+  if (cfg.features.show_loyalty === false || cfg.preview) return;
+  try {
+    const res = await fetch(api('/api/allow_get_loyalty_rewards?phone=' + encodeURIComponent(phone || '')), { headers });
+    state.loyalty = res.ok ? await res.json() : null;
+    state.loyaltyChecked = !!(phone && String(phone).replace(/\D/g, '').length >= 9);
+  } catch (e) { state.loyalty = null; }
+  render();
+}
+
+function loyaltySectionHtml() {
+  const l = state.loyalty;
+  if (cfg.features.show_loyalty === false || !l || !l.enabled) return '';
+  let body;
+  if (!state.loyaltyChecked) {
+    body =
+      '<label class="field-label" for="loy-phone">Phone Number</label>' +
+      '<input class="field" id="loy-phone" type="tel" inputmode="tel" placeholder="07XXXXXXXX" value="' + esc(state.loyaltyPhone) + '">' +
+      '<button class="btn" id="loy-check-btn">Check my points</button>';
+  } else {
+    body = '<div class="loy-balance"><strong>' + l.balance + '</strong> points</div>' +
+      l.rewards.map(function (r) {
+        const confirming = String(state.loyaltyConfirm) === String(r.id);
+        const action = r.can_claim
+          ? '<button class="loy-btn" data-loy-claim="' + r.id + '">' + (confirming ? 'Tap to confirm' : 'Claim') + '</button>'
+          : '<span class="loy-lock">Need ' + r.short_by + ' more</span>';
+        return '<div class="loy-row"><div><strong>' + esc(r.name) + '</strong><br><small>' + esc(r.valid) +
+               ' · ' + r.cost + ' pts</small></div>' + action + '</div>';
+      }).join('') +
+      '<div class="section-sub" style="margin:8px 0 0;">Not your number? <a href="#" id="loy-change" style="color:var(--text);font-weight:800;">Change</a></div>';
+  }
+  const canClaim = state.loyaltyChecked && l.rewards.some(function (r) { return r.can_claim; });
+  return '<div class="section-card">' +
+    '<div class="section-heading">🎁 ' + (canClaim ? 'You have free internet waiting!' : 'Your loyalty points') + '</div>' +
+    '<div class="section-sub">Earn points on every purchase, then spend them on free internet.</div>' +
+    statusHtml('loyalty') + body + '</div>';
+}
+
+async function claimReward(id) {
+  state.loyaltyConfirm = null;
+  setStatus('processing', 'Claiming your reward…', 'loyalty');
+  try {
+    const routerQs = cfg.router_name ? '?router=' + encodeURIComponent(cfg.router_name) : '';
+    const res = await fetch(api('/api/claim_loyalty_reward' + routerQs), {
+      method: 'POST', headers,
+      body: JSON.stringify({ phone_number: state.loyaltyPhone, package_id: id, mac, ip })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.connected) {
+      onConnected({ username: data.username, package: data.package, expiration: data.expiration });
+    } else if (res.ok) {
+      setStatus('success', data.message, 'loyalty');
+    } else {
+      setStatus('error', data.error || 'Could not claim. Please try again.', 'loyalty');
+    }
+    loadLoyalty(state.loyaltyPhone);
+  } catch (e) { setStatus('error', 'Network error. Check your connection and try again.', 'loyalty'); }
+}
+
+
+
+
+
+
 
         function quickSupportHtml() {
           const phone = (cfg.footer && cfg.footer.support_phone) || cfg.hotspot_phone || '';
@@ -862,6 +939,7 @@ function isValidMac(mac) {
   if (state.tab === 'tv') return tvPanelHtml();
 
   const sections = {
+   loyalty: loyaltySectionHtml,
     packages: function () {
       const html = packagesSectionHtml();
       return html ? '<div class="packages-block">' + html + '</div>' : '';
@@ -872,7 +950,7 @@ function isValidMac(mac) {
   };
   const order = (Array.isArray(cfg.section_order) && cfg.section_order.length)
     ? cfg.section_order
-    : ['packages', 'recover', 'voucher', 'mpesa'];
+    : ['packages', 'recover', 'voucher', 'mpesa', 'loyalty'];
 
   return order.map(function (id) { return sections[id] ? sections[id]() : ''; }).join('');
 }
@@ -979,6 +1057,28 @@ function isValidMac(mac) {
             if (el) state.recoverPhone = el.value;
             recoverSession((state.recoverPhone || '').trim());
           };
+
+
+
+          const loyPhone = document.getElementById('loy-phone');
+if (loyPhone) loyPhone.oninput = () => { state.loyaltyPhone = loyPhone.value; };
+bindEnter('loy-phone', 'loy-check-btn');
+const loyCheck = document.getElementById('loy-check-btn');
+if (loyCheck) loyCheck.onclick = () => {
+  state.loyaltyPhone = (document.getElementById('loy-phone').value || '').trim();
+  if (!state.loyaltyPhone) { setStatus('error', 'Enter your phone number first.', 'loyalty'); return; }
+  localStorage.setItem('hotspot_phone', state.loyaltyPhone);
+  loadLoyalty(state.loyaltyPhone);
+};
+const loyChange = document.getElementById('loy-change');
+if (loyChange) loyChange.onclick = (e) => {
+  e.preventDefault(); state.loyaltyChecked = false; state.loyaltyPhone = '';
+  localStorage.removeItem('hotspot_phone'); render();
+};
+document.querySelectorAll('[data-loy-claim]').forEach(el => el.onclick = () => {
+  if (String(state.loyaltyConfirm) === el.dataset.loyClaim) claimReward(el.dataset.loyClaim);
+  else { state.loyaltyConfirm = el.dataset.loyClaim; render(); }
+});
 
           // ── Voucher ──────────────────────────────────────────────────
           const voucherInput = document.getElementById('voucher-code');
