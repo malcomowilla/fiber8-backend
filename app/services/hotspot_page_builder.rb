@@ -881,7 +881,7 @@ function isValidMac(mac) {
   if (state.tab === 'tv') return tvPanelHtml();
 
   const sections = {
-   loyalty: loyaltySectionHtml,
+    loyalty: loyaltySectionHtml,
     packages: function () {
       const html = packagesSectionHtml();
       return html ? '<div class="packages-block">' + html + '</div>' : '';
@@ -1843,6 +1843,7 @@ async function payPackage() {
     if (res.ok) {
       queryModal = { status: 'processing', message: data.message || 'Check your phone to complete payment.' };
       renderQueryModal();
+      localStorage.setItem('hotspot_phone', state.phone);
       localStorage.setItem('checkout_request_id', data.checkout_request_id);
       localStorage.setItem('payment_gateway', data.gateway || 'mpesa');
       startQueryStatus();
@@ -2575,6 +2576,7 @@ function startAdTimers(ad) {
         loadPromotions();
         loadPackages();
         if (cfg.features.show_tv_plans === true) loadTvPlans();
+        loadLoyalty(state.loyaltyPhone)
 
         render();
         tryAutoLogin();
