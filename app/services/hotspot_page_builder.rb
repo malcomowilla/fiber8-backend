@@ -523,6 +523,17 @@ if (username) localStorage.setItem('hotspot_username', username);
           position: 'bottom-right', reward_type: 'none', ad_link: null,
         };
 
+
+
+        const MOCK_LOYALTY = {
+  enabled: true,
+  balance: 120,
+  rewards: [
+    { id: 'mock-r1', name: 'Quick Browse',    valid: '1 Hour',   cost: 50,  can_claim: true,  short_by: 0 },
+    { id: 'mock-r2', name: 'Daily Unlimited', valid: '24 Hours', cost: 200, can_claim: false, short_by: 80 },
+  ],
+};
+
         // payStep controls the guided packages flow: 'list' shows all
         // packages; 'pay' opens the payment modal for the one the customer
         // tapped, so there's no scrolling required and no ambiguity about
@@ -587,9 +598,15 @@ let broadcast = null;
 
 
 
-
 async function loadLoyalty(phone) {
-  if (cfg.features.show_loyalty === false || cfg.preview) return;
+  if (cfg.features.show_loyalty === false) return;
+  if (cfg.preview) {
+    // Designer preview: show sample data so the section's position is visible.
+    state.loyalty = MOCK_LOYALTY;
+    state.loyaltyChecked = true;
+    render();
+    return;
+  }
   try {
     const res = await fetch(api('/api/allow_get_loyalty_rewards?phone=' + encodeURIComponent(phone || '')), { headers });
     state.loyalty = res.ok ? await res.json() : null;
@@ -627,6 +644,7 @@ function loyaltySectionHtml() {
 }
 
 async function claimReward(id) {
+if (cfg.preview) { state.loyaltyConfirm = null; render(); return; }
   state.loyaltyConfirm = null;
   setStatus('processing', 'Claiming your reward…', 'loyalty');
   try {

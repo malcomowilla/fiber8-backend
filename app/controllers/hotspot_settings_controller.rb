@@ -402,7 +402,7 @@ class HotspotSettingsController < ApplicationController
 
   # Whitelist top-level keys but allow free-form nesting underneath.
    ALLOWED_DESIGN_KEYS = %w[color_scheme theme typography layout header footer features style].freeze
-  ALLOWED_SECTIONS = %w[packages recover voucher mpesa].freeze
+  ALLOWED_SECTIONS = %w[packages recover voucher mpesa loyalty].freeze
 
   def sanitize_page_design(hash)
     out = hash.slice(*ALLOWED_DESIGN_KEYS)
