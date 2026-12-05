@@ -2127,13 +2127,13 @@ def loyalty_rewards
   router  = (params[:router].presence || params[:nas_router]).to_s.strip
   balance = loyalty_point_for(params[:phone])&.balance.to_i
 
-  scope = HotspotPackage.where(enabled: true, loyalty_redeemable: true, nas_router: router)
-  # if router.present?
-  #   scope = scope.where(
-  #     "LOWER(TRIM(nas_router)) = ? OR nas_router IS NULL OR TRIM(nas_router) = ''",
-  #     router.downcase
-  #   )
-  # end
+  scope = HotspotPackage.where(enabled: true, loyalty_redeemable: true)
+  if router.present?
+    scope = scope.where(
+      "LOWER(TRIM(nas_router)) = ? OR nas_router IS NULL OR TRIM(nas_router) = ''",
+      router.downcase
+    )
+  end
 
   rewards = scope.order(:price).map do |p|
     cost = loyalty_cost(p)
