@@ -1,44 +1,79 @@
 class CollectorTransaction < ApplicationRecord
   acts_as_tenant(:account, require_tenant: true)
 
-  PACK_PRICE = BigDecimal("200") # KSh per bag pack (same number as frontend config/constants.js)
-  FEE_RATE   = BigDecimal("0.03") # platform fee 3%
+  PAYBILL        = ENV.fetch("COLLECTOR_PAYBILL", "4007893")
+  PACK_PRICE     = BigDecimal("200")  # KSh per bag pack
+  FEE_RATE       = BigDecimal("0.03") # platform fee 3% (only on money that came through the paybill)
+  MIN_WITHDRAWAL = BigDecimal("100")
 
-  class NothingToWithdraw < StandardError; end
+  class InvalidAmount < StandardError; end
 
   belongs_to :collector_customer, optional: true
 
   validates :kind, inclusion: { in: %w[payment withdrawal] }
+  validates :status, inclusion: { in: %w[completed pending failed] }
+  validates :source, inclusion: { in: %w[mpesa_paybill cash manual] }
   validates :label, presence: true
 
+  # What the collector can withdraw: paybill money (net of fee) minus withdrawals that are pending or paid.
+  # Cash payments have net 0, so they never enter the wallet.
   def self.balance
-    where(kind: "payment").sum(:net) - where(kind: "withdrawal").sum(:net)
+    where(kind: "payment", status: "completed").sum(:net) -
+      where(kind: "withdrawal", status: %w[pending completed]).sum(:net)
   end
 
-  # Customer paid for a pack. Locks the account row so two requests can't clash.
-  def self.record_payment(customer)
+  def self.parse_amount(raw)
+    amount = BigDecimal(raw.to_s)
+    raise InvalidAmount, "Amount must be more than 0" unless amount.positive?
+
+    amount
+  rescue ArgumentError
+    raise InvalidAmount, "Enter a valid amount"
+  end
+
+  # Customer paid. source "mpesa_paybill" credits the wallet (minus 3%), "cash" only updates their bags.
+  # Overpayments and part-payments are kept as customer credit, so 100 + 100 = 1 pack.
+  def self.record_payment(customer, amount:, source:, reference: nil, phone: nil, paid_at: nil)
+    amount = parse_amount(amount)
+
     ActsAsTenant.current_tenant.with_lock do
-      fee = (PACK_PRICE * FEE_RATE).round(2)
-      create!(collector_customer: customer, kind: "payment", label: "#{customer.name} · Unit #{customer.unit}",
-              gross: PACK_PRICE, fee: fee, net: PACK_PRICE - fee)
-      customer.increment!(:packs_paid)
+      customer.lock!
+      on_wallet = source == "mpesa_paybill"
+      fee = on_wallet ? (amount * FEE_RATE).round(2) : BigDecimal("0")
+      net = on_wallet ? amount - fee : BigDecimal("0")
+
+      total  = customer.credit + amount
+      packs  = (total / PACK_PRICE).floor
+
+      tx = create!(
+        collector_customer: customer, kind: "payment", status: "completed", source: source,
+        label: "#{customer.name} · Unit #{customer.unit}", reference: reference, phone: phone,
+        gross: amount, fee: fee, net: net, packs_added: packs,
+        created_at: paid_at || Time.current
+      )
+      customer.update!(packs_paid: customer.packs_paid + packs, credit: total - packs * PACK_PRICE)
+      tx
     end
   end
 
-  # Records the withdrawal. Put the real M-Pesa payout call here later.
-  def self.withdraw_all
+  # Holds the money straight away (status pending). You pay it out and mark it completed.
+  def self.request_withdrawal(amount:, phone:)
     ActsAsTenant.current_tenant.with_lock do
-      amount = balance
-      raise NothingToWithdraw if amount <= 0
+      available = balance
+      amount = amount.present? ? parse_amount(amount) : available
 
-      create!(kind: "withdrawal", label: "Withdrawal to M-Pesa", net: amount)
+      raise InvalidAmount, "Minimum withdrawal is KSh #{MIN_WITHDRAWAL.to_i}" if amount < MIN_WITHDRAWAL
+      raise InvalidAmount, "You only have KSh #{available.to_i} available" if amount > available
+
+      create!(kind: "withdrawal", status: "pending", source: "manual", label: "Withdrawal to #{phone}",
+              phone: phone, net: amount)
     end
   end
 
   def as_row
     {
-      id: id, type: kind, label: label,
-      gross: gross.to_f, fee: fee.to_f, net: net.to_f,
+      id: id, type: kind, status: status, source: source, label: label, reference: reference,
+      packs: packs_added, gross: gross.to_f, fee: fee.to_f, net: net.to_f,
       time: created_at.in_time_zone("Nairobi").strftime("%d %b, %H:%M")
     }
   end

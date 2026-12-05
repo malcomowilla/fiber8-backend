@@ -266,12 +266,15 @@ get    "/api/collector/me",     to: "collector_auth#me"
 delete "/api/collector/logout", to: "collector_auth#logout"
  
 # collector (signed in, scoped to their own account)
-get  "/api/collector/dashboard",          to: "collector_dashboard#show"
-post "/api/collector/buildings",          to: "collector_buildings#create"
-post "/api/collector/customers",          to: "collector_customers#create"
-post "/api/collector/customers/:id/pay",  to: "collector_customers#pay"
-post "/api/collector/withdrawals",        to: "collector_wallet#withdraw"
- 
+get    "/api/collector/dashboard",          to: "collector_dashboard#show"
+post   "/api/collector/buildings",          to: "collector_buildings#create"
+patch  "/api/collector/buildings/:id",      to: "collector_buildings#update"
+delete "/api/collector/buildings/:id",      to: "collector_buildings#destroy"
+post   "/api/collector/customers",          to: "collector_customers#create"
+patch  "/api/collector/customers/:id",      to: "collector_customers#update"
+delete "/api/collector/customers/:id",      to: "collector_customers#destroy"
+post   "/api/collector/customers/:id/pay",  to: "collector_customers#pay"
+post   "/api/collector/withdrawals",        to: "collector_wallet#withdraw"
 # system admin (these two live in SystemAdminsController, like client_accounts_overview)
 get   "/api/collector_registrations",     to: "system_admins#collector_registrations"
 patch "/api/collector_registrations/:id", to: "system_admins#update_collector_status"

@@ -7,8 +7,13 @@ class CollectorCustomer < ApplicationRecord
   validates :name, :unit, presence: true
   validate :building_is_in_my_account
 
+  after_create :assign_account_code
+
   def as_row
-    { id: id, name: name, phone: phone, buildingId: collector_building_id, unit: unit, packs: packs_paid }
+    {
+      id: id, name: name, phone: phone, buildingId: collector_building_id, unit: unit,
+      packs: packs_paid, credit: credit.to_f, accountCode: account_code
+    }
   end
 
   private
@@ -17,4 +22,10 @@ class CollectorCustomer < ApplicationRecord
   def building_is_in_my_account
     errors.add(:collector_building_id, "is invalid") unless CollectorBuilding.exists?(collector_building_id)
   end
+
+  # TK1001, TK1002 ... one number series for the whole platform because everyone pays the same paybill
+  def assign_account_code
+    update_column(:account_code, "TK#{1000 + id}")
+  end
 end
+

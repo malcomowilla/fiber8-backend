@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_04_140750) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_05_104657) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -408,6 +408,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_140750) do
     t.integer "packs_paid", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "account_code"
+    t.decimal "credit", precision: 12, scale: 2, default: "0.0", null: false
+    t.index ["account_code"], name: "index_collector_customers_on_account_code", unique: true
     t.index ["account_id"], name: "index_collector_customers_on_account_id"
     t.index ["collector_building_id"], name: "index_collector_customers_on_collector_building_id"
   end
@@ -422,8 +425,27 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_140750) do
     t.decimal "net", precision: 12, scale: 2, default: "0.0", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "reference"
+    t.string "status", default: "completed", null: false
+    t.string "source", default: "manual", null: false
+    t.string "phone"
+    t.integer "packs_added", default: 0, null: false
     t.index ["account_id"], name: "index_collector_transactions_on_account_id"
     t.index ["collector_customer_id"], name: "index_collector_transactions_on_collector_customer_id"
+    t.index ["reference"], name: "index_collector_transactions_on_reference", unique: true
+  end
+
+  create_table "collector_unmatched_payments", force: :cascade do |t|
+    t.string "reference", null: false
+    t.string "bill_ref"
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.string "phone"
+    t.string "payer_name"
+    t.datetime "paid_at"
+    t.string "status", default: "unallocated", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reference"], name: "index_collector_unmatched_payments_on_reference", unique: true
   end
 
   create_table "company_financial_records", force: :cascade do |t|

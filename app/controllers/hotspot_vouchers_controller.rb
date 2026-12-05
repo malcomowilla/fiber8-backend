@@ -15,6 +15,8 @@ load_and_authorize_resource except: [:login_with_hotspot_voucher,
 
 
 
+
+
   # skip_before_action :set_tenant, only: [:check_payment_status]
 
 
@@ -670,8 +672,12 @@ def check_payment_status
 
   data = JSON.parse(raw_body) rescue {}
   bill_ref = data["BillRefNumber"]
+ bill_ref = data["BillRefNumber"].to_s.strip
 
-  if bill_ref.start_with?("hotspot_")
+  if CollectorPaymentService.collector_reference?(bill_ref)
+    CollectorPaymentService.handle_callback(data)
+
+  elsif bill_ref.start_with?("hotspot_")
     # Remove "hotspot_" prefix and extract session_id and voucher_code
     parts = bill_ref.sub("hotspot_", "").split("_")
     session_id = parts[0]
@@ -974,7 +980,12 @@ elsif bill_ref.start_with?("INV")
   # subscriber_account_number = Subscriber.find_by(ref_no:  bill_ref).ref_no
   
   found_subscriber = Subscriber.find_by(ref_no:  bill_ref)
-  nas_routers = NasRouter.where(account_id: found_subscriber.account_id)
+    unless found_subscriber
+    Rails.logger.warn "check_payment_status: unknown account reference #{bill_ref.inspect}"
+    head :ok and return
+  end
+  nas
+  _routers = NasRouter.where(account_id: found_subscriber.account_id)
         subscription = Subscription.find_by(subscriber_id: found_subscriber.id, 
         account_id: found_subscriber.account_id)
 paid_amount = data["TransAmount"].to_i
@@ -1067,7 +1078,7 @@ total_wallet_balance = PpPoeMpesaRevenue
     status: "unpaid"
   )
   .order(:invoice_date)
-  .firs
+  .first
        invoice.update!(status: 'paid', description: "Invoice paid for
            wifi package => #{subscription.package_name}",
            

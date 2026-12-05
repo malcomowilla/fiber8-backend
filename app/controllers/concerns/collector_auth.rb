@@ -52,3 +52,10 @@ module CollectorAuth
     cookies.delete(COOKIE)
   end
 end
+
+
+
+
+
+
+
