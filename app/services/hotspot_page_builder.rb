@@ -974,19 +974,12 @@ function isValidMac(mac) {
     voucher: voucherSectionHtml,
     mpesa:   mpesaSectionHtml
   };
-  const order = (Array.isArray(cfg.section_order) && cfg.section_order.length)
-    ? cfg.section_order
-    : ['packages', 'recover', 'voucher', 'mpesa', 'loyalty'];
-
-  return order.map(function (id) { return sections[id] ? sections[id]() : ''; }).join('');
+  
+  const known = ['packages', 'recover', 'voucher', 'mpesa', 'loyalty'];
+const given = (Array.isArray(cfg.section_order) ? cfg.section_order : []).filter(function (id) { return known.indexOf(id) >= 0; });
+const order = given.concat(known.filter(function (id) { return given.indexOf(id) < 0; }));
+return order.map(function (id) { return sections[id] ? sections[id]() : ''; }).join('');
 }
-
-
-
-
-
-
-
 
 
 
