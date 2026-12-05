@@ -2120,18 +2120,31 @@ end
 class LoyaltyError < StandardError; end
 
 def loyalty_rewards
-  tenant = ActsAsTenant.current_tenant
+  tenant  = ActsAsTenant.current_tenant
   setting = HotspotLoyaltySetting.find_by(account_id: tenant.id)
   return render json: { enabled: false } unless setting&.enabled
 
+  router  = (params[:router].presence || params[:nas_router]).to_s.strip
   balance = loyalty_point_for(params[:phone])&.balance.to_i
-  rewards = HotspotPackage.where(enabled: true, loyalty_redeemable: true).order(:price).map do |p|
+
+  scope = HotspotPackage.where(enabled: true, loyalty_redeemable: true)
+  if router.present?
+    scope = scope.where(
+      "LOWER(TRIM(nas_router)) = ? OR nas_router IS NULL OR TRIM(nas_router) = ''",
+      router.downcase
+    )
+  end
+
+  rewards = scope.order(:price).map do |p|
     cost = loyalty_cost(p)
     { id: p.id, name: p.name, valid: "#{p.validity} #{p.validity_period_units}",
       cost: cost, can_claim: balance >= cost, short_by: [cost - balance, 0].max }
   end
+
   render json: { enabled: rewards.any?, balance: balance, rewards: rewards }
 end
+
+
 
 def claim_loyalty_reward
   tenant = ActsAsTenant.current_tenant
@@ -2144,6 +2157,13 @@ def claim_loyalty_reward
   unless HotspotLoyaltySetting.find_by(account_id: tenant.id)&.enabled
     return render json: { error: 'Points are not available right now.' }, status: :unprocessable_entity
   end
+
+
+if package.nas_router.present? && package.nas_router.strip.casecmp(router.name.to_s.strip) != 0
+  return render json: { error: 'That reward is not available on this network.' }, status: :unprocessable_entity
+end
+
+
 
   package = HotspotPackage.find_by(id: params[:package_id], enabled: true, loyalty_redeemable: true)
   return render json: { error: 'That reward is no longer available.' }, status: :not_found unless package

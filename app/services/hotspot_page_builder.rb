@@ -608,7 +608,9 @@ async function loadLoyalty(phone) {
     return;
   }
   try {
-    const res = await fetch(api('/api/allow_get_loyalty_rewards?phone=' + encodeURIComponent(phone || '')), { headers });
+  const routerQs = cfg.router_name ? '&router=' + encodeURIComponent(cfg.router_name) : '';
+const res = await fetch(api('/api/allow_get_loyalty_rewards?phone=' + encodeURIComponent(phone || '') + routerQs), { headers });
+
     state.loyalty = res.ok ? await res.json() : null;
     state.loyaltyChecked = !!(phone && String(phone).replace(/\D/g, '').length >= 9);
   } catch (e) { state.loyalty = null; }
