@@ -3,6 +3,7 @@ class CollectorCustomer < ApplicationRecord
 
   belongs_to :collector_building
   has_many :collector_transactions, dependent: :nullify
+  has_many :collector_invoices, dependent: :nullify
 
   validates :name, :unit, presence: true
   validate :building_is_in_my_account
@@ -28,4 +29,3 @@ class CollectorCustomer < ApplicationRecord
     update_column(:account_code, "TK#{1000 + id}")
   end
 end
-

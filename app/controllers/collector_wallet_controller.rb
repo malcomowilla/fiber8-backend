@@ -8,7 +8,9 @@ class CollectorWalletController < ApplicationController
       return render json: { error: "Wrong password." }, status: :unprocessable_entity
     end
 
-    tx = CollectorTransaction.request_withdrawal(amount: params[:amount], phone: current_collector.phone_number)
+    tx = CollectorTransaction.request_withdrawal(
+      amount: params[:amount], phone: current_collector.phone_number, ip: request.remote_ip
+    )
     render json: tx.as_row, status: :created
   rescue CollectorTransaction::InvalidAmount => e
     render json: { error: e.message }, status: :unprocessable_entity

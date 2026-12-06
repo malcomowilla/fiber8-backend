@@ -275,6 +275,12 @@ patch  "/api/collector/customers/:id",      to: "collector_customers#update"
 delete "/api/collector/customers/:id",      to: "collector_customers#destroy"
 post   "/api/collector/customers/:id/pay",  to: "collector_customers#pay"
 post   "/api/collector/withdrawals",        to: "collector_wallet#withdraw"
+get    "/api/collector/stats",              to: "collector_stats#show"
+get    "/api/collector/reports(.:format)",  to: "collector_reports#show", defaults: { format: "json" }
+get    "/api/collector/invoices",           to: "collector_invoices#index"
+post   "/api/collector/invoices",           to: "collector_invoices#create"
+post   "/api/collector/invoices/bulk",      to: "collector_invoices#bulk"
+delete "/api/collector/invoices/:id",       to: "collector_invoices#destroy"
 # system admin (these two live in SystemAdminsController, like client_accounts_overview)
 get   "/api/collector_registrations",     to: "system_admins#collector_registrations"
 patch "/api/collector_registrations/:id", to: "system_admins#update_collector_status"

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_05_104657) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_06_095259) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -415,6 +415,31 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_05_104657) do
     t.index ["collector_building_id"], name: "index_collector_customers_on_collector_building_id"
   end
 
+  create_table "collector_invoices", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "collector_customer_id"
+    t.bigint "collector_building_id"
+    t.string "number", null: false
+    t.date "period", null: false
+    t.date "issued_on", null: false
+    t.date "due_on", null: false
+    t.integer "packs", default: 1, null: false
+    t.decimal "unit_price", precision: 12, scale: 2, null: false
+    t.decimal "total", precision: 12, scale: 2, null: false
+    t.string "customer_name"
+    t.string "customer_phone"
+    t.string "building_name"
+    t.string "unit"
+    t.string "account_code"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "number"], name: "index_collector_invoices_on_account_id_and_number", unique: true
+    t.index ["account_id"], name: "index_collector_invoices_on_account_id"
+    t.index ["collector_building_id"], name: "index_collector_invoices_on_collector_building_id"
+    t.index ["collector_customer_id", "period"], name: "index_collector_invoices_on_collector_customer_id_and_period", unique: true
+    t.index ["collector_customer_id"], name: "index_collector_invoices_on_collector_customer_id"
+  end
+
   create_table "collector_transactions", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "collector_customer_id"
@@ -430,7 +455,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_05_104657) do
     t.string "source", default: "manual", null: false
     t.string "phone"
     t.integer "packs_added", default: 0, null: false
+    t.bigint "collector_building_id"
+    t.string "customer_name"
+    t.string "building_name"
+    t.string "unit"
+    t.string "account_code"
+    t.string "request_ip"
+    t.index ["account_id", "created_at"], name: "index_collector_transactions_on_account_id_and_created_at"
     t.index ["account_id"], name: "index_collector_transactions_on_account_id"
+    t.index ["collector_building_id"], name: "index_collector_transactions_on_collector_building_id"
     t.index ["collector_customer_id"], name: "index_collector_transactions_on_collector_customer_id"
     t.index ["reference"], name: "index_collector_transactions_on_reference", unique: true
   end
@@ -2305,7 +2338,11 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_05_104657) do
   add_foreign_key "collector_buildings", "accounts"
   add_foreign_key "collector_customers", "accounts"
   add_foreign_key "collector_customers", "collector_buildings"
+  add_foreign_key "collector_invoices", "accounts"
+  add_foreign_key "collector_invoices", "collector_buildings", on_delete: :nullify
+  add_foreign_key "collector_invoices", "collector_customers", on_delete: :nullify
   add_foreign_key "collector_transactions", "accounts"
+  add_foreign_key "collector_transactions", "collector_buildings", on_delete: :nullify
   add_foreign_key "collector_transactions", "collector_customers"
   add_foreign_key "default_system_ad_settings", "accounts"
   add_foreign_key "grace_period_settings", "accounts"
