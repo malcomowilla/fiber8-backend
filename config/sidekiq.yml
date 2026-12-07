@@ -152,11 +152,13 @@ default:
     - [invoices, 2]
     - [client_conf, 2]
     - [default, 2]
+    - [ priority, 2] 
     - [radacct, 1]
 development:
   :concurrency: 2
   :queues:
     - [invoices, 2]
+    - [priority, 2] 
     - [client_conf, 1]
     - [default, 1]
     - [radacct, 1]
@@ -276,5 +278,6 @@ production:
     # (imports, etc.) so they never sit behind the cron backlog again.
     - [invoices, 2]
     - [client_conf, 2]
+    - [ priority, 2] 
     - [default, 1]
     - [radacct, 1]
