@@ -253,6 +253,7 @@ gem 'cloudinary'
 
 
 gem 'net-telnet'
+gem 'roo'
 
 
 gem "solid_queue", "~> 1.6"
