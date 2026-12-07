@@ -278,6 +278,6 @@ production:
     # (imports, etc.) so they never sit behind the cron backlog again.
     - [invoices, 2]
     - [client_conf, 2]
-    - [ priority, 2] 
+    - [priority, 2] 
     - [default, 1]
     - [radacct, 1]
