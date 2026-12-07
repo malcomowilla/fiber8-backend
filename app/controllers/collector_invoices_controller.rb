@@ -14,23 +14,22 @@ class CollectorInvoicesController < ApplicationController
     }
   end
 
-  # POST /api/collector/invoices   { customer_id, month, packs }
+  # POST /api/collector/invoices   { customer_id, month }
   def create
     customer = CollectorCustomer.find_by(id: params[:customer_id])
     return render json: { error: "Customer not found" }, status: :not_found unless customer
 
-    invoice, created = CollectorInvoice.generate_for(customer, period: parse_period(params[:month]), packs: parse_packs)
+    invoice, created = CollectorInvoice.generate_for(customer, period: parse_period(params[:month]))
     row = CollectorInvoice.rows(CollectorInvoice.where(id: invoice.id)).first
     render json: { invoice: row, created: created }, status: created ? :created : :ok
   end
 
-  # POST /api/collector/invoices/bulk   { month, packs }   one invoice per customer, existing ones are skipped
+  # POST /api/collector/invoices/bulk   { month }   one invoice per customer, existing ones are skipped
   def bulk
     period = parse_period(params[:month])
-    packs = parse_packs
     created = skipped = 0
     CollectorCustomer.includes(:collector_building).find_each do |customer|
-      _, was_created = CollectorInvoice.generate_for(customer, period: period, packs: packs)
+      _, was_created = CollectorInvoice.generate_for(customer, period: period)
       was_created ? created += 1 : skipped += 1
     end
     render json: { created: created, skipped: skipped }
@@ -46,10 +45,6 @@ class CollectorInvoicesController < ApplicationController
   end
 
   private
-
-  def parse_packs
-    params[:packs].to_i.clamp(1, 100)
-  end
 
   def parse_period(raw)
     today = CollectorInvoice.today

@@ -2,7 +2,8 @@ class CollectorTransaction < ApplicationRecord
   acts_as_tenant(:account, require_tenant: true)
 
   PAYBILL        = ENV.fetch("COLLECTOR_PAYBILL", "4007893")
-  PACK_PRICE     = BigDecimal("200")  # KSh per bag pack
+  MONTHLY_FEE    = BigDecimal("200")  # KSh flat per customer per month, however many bags they get
+  PACK_PRICE     = MONTHLY_FEE        # temporary alias for code I haven't seen (delete once grep finds no uses)
   FEE_RATE       = BigDecimal("0.03") # platform fee 3% (only on money that came through the paybill)
   MIN_WITHDRAWAL = BigDecimal("100")
   ZONE           = "Africa/Nairobi"
@@ -35,33 +36,27 @@ class CollectorTransaction < ApplicationRecord
     raise InvalidAmount, "Enter a valid amount"
   end
 
-  # Customer paid. source "mpesa_paybill" credits the wallet (minus 3%), "cash" only updates their bags.
-  # Overpayments and part-payments are kept as customer credit, so 100 + 100 = 1 pack.
+  # Customer paid. source "mpesa_paybill" credits the wallet (minus 3%), "cash" does not touch the wallet.
+  # Nothing is multiplied or stored on the customer: whether they are paid up is worked out from their
+  # payments against their invoices (see CollectorInvoice.paid_amounts), so part-payments and
+  # overpayments carry over to later months on their own.
   def self.record_payment(customer, amount:, source:, reference: nil, phone: nil, paid_at: nil)
     amount = parse_amount(amount)
 
-    ActsAsTenant.current_tenant.with_lock do
-      customer.lock!
-      building = customer.collector_building
-      on_wallet = source == "mpesa_paybill"
-      fee = on_wallet ? (amount * FEE_RATE).round(2) : BigDecimal("0")
-      net = on_wallet ? amount - fee : BigDecimal("0")
+    building = customer.collector_building
+    on_wallet = source == "mpesa_paybill"
+    fee = on_wallet ? (amount * FEE_RATE).round(2) : BigDecimal("0")
+    net = on_wallet ? amount - fee : BigDecimal("0")
 
-      total = customer.credit + amount
-      packs = (total / PACK_PRICE).floor
-
-      tx = create!(
-        collector_customer: customer, collector_building_id: customer.collector_building_id,
-        customer_name: customer.name, building_name: building&.name, unit: customer.unit,
-        account_code: customer.account_code,
-        kind: "payment", status: "completed", source: source,
-        label: "#{customer.name} · Unit #{customer.unit}", reference: reference, phone: phone,
-        gross: amount, fee: fee, net: net, packs_added: packs,
-        created_at: paid_at || Time.current
-      )
-      customer.update!(packs_paid: customer.packs_paid + packs, credit: total - packs * PACK_PRICE)
-      tx
-    end
+    create!(
+      collector_customer: customer, collector_building_id: customer.collector_building_id,
+      customer_name: customer.name, building_name: building&.name, unit: customer.unit,
+      account_code: customer.account_code,
+      kind: "payment", status: "completed", source: source,
+      label: "#{customer.name} · Unit #{customer.unit}", reference: reference, phone: phone,
+      gross: amount, fee: fee, net: net,
+      created_at: paid_at || Time.current
+    )
   end
 
   # Holds the money straight away (status pending). You pay it out and mark it completed.
@@ -83,7 +78,7 @@ class CollectorTransaction < ApplicationRecord
     {
       id: id, type: kind, status: status, source: source, label: label, reference: reference,
       customer: customer_name, building: building_name, unit: unit, accountCode: account_code, phone: phone,
-      packs: packs_added, gross: gross.to_f, fee: fee.to_f, net: net.to_f,
+      gross: gross.to_f, fee: fee.to_f, net: net.to_f,
       date: local.strftime("%d %b %Y"), clock: local.strftime("%H:%M")
     }
   end

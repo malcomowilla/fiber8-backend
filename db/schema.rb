@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_06_095259) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_07_060703) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -389,6 +389,20 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_06_095259) do
     t.index ["status"], name: "index_client_support_tickets_on_status"
   end
 
+  create_table "collector_bag_movements", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "collector_customer_id"
+    t.bigint "collector_building_id"
+    t.string "kind", null: false
+    t.integer "quantity", null: false
+    t.string "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_collector_bag_movements_on_account_id"
+    t.index ["collector_building_id"], name: "index_collector_bag_movements_on_collector_building_id"
+    t.index ["collector_customer_id"], name: "index_collector_bag_movements_on_collector_customer_id"
+  end
+
   create_table "collector_buildings", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.string "name", null: false
@@ -410,6 +424,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_06_095259) do
     t.datetime "updated_at", null: false
     t.string "account_code"
     t.decimal "credit", precision: 12, scale: 2, default: "0.0", null: false
+    t.decimal "monthly_fee", precision: 10, scale: 2
     t.index ["account_code"], name: "index_collector_customers_on_account_code", unique: true
     t.index ["account_id"], name: "index_collector_customers_on_account_id"
     t.index ["collector_building_id"], name: "index_collector_customers_on_collector_building_id"
@@ -438,6 +453,33 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_06_095259) do
     t.index ["collector_building_id"], name: "index_collector_invoices_on_collector_building_id"
     t.index ["collector_customer_id", "period"], name: "index_collector_invoices_on_collector_customer_id_and_period", unique: true
     t.index ["collector_customer_id"], name: "index_collector_invoices_on_collector_customer_id"
+  end
+
+  create_table "collector_pickups", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "collector_building_id", null: false
+    t.date "date", null: false
+    t.string "status", default: "pending", null: false
+    t.string "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_collector_pickups_on_account_id"
+    t.index ["collector_building_id", "date"], name: "index_collector_pickups_on_collector_building_id_and_date", unique: true
+    t.index ["collector_building_id"], name: "index_collector_pickups_on_collector_building_id"
+  end
+
+  create_table "collector_schedules", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "collector_building_id", null: false
+    t.integer "weekday", null: false
+    t.string "start_time"
+    t.string "note"
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_collector_schedules_on_account_id"
+    t.index ["collector_building_id", "weekday"], name: "index_collector_schedules_on_collector_building_id_and_weekday", unique: true
+    t.index ["collector_building_id"], name: "index_collector_schedules_on_collector_building_id"
   end
 
   create_table "collector_transactions", force: :cascade do |t|
@@ -2335,12 +2377,19 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_06_095259) do
   add_foreign_key "ad_events", "accounts"
   add_foreign_key "ad_events", "ad_settings"
   add_foreign_key "appearance_settings", "accounts"
+  add_foreign_key "collector_bag_movements", "accounts"
+  add_foreign_key "collector_bag_movements", "collector_buildings"
+  add_foreign_key "collector_bag_movements", "collector_customers"
   add_foreign_key "collector_buildings", "accounts"
   add_foreign_key "collector_customers", "accounts"
   add_foreign_key "collector_customers", "collector_buildings"
   add_foreign_key "collector_invoices", "accounts"
   add_foreign_key "collector_invoices", "collector_buildings", on_delete: :nullify
   add_foreign_key "collector_invoices", "collector_customers", on_delete: :nullify
+  add_foreign_key "collector_pickups", "accounts"
+  add_foreign_key "collector_pickups", "collector_buildings"
+  add_foreign_key "collector_schedules", "accounts"
+  add_foreign_key "collector_schedules", "collector_buildings"
   add_foreign_key "collector_transactions", "accounts"
   add_foreign_key "collector_transactions", "collector_buildings", on_delete: :nullify
   add_foreign_key "collector_transactions", "collector_customers"

@@ -217,6 +217,15 @@ resources :nas_routers, path: 'nas_routers' do
   end
 end
 
+get  "/api/payment_overview", to: "system_admins#payment_overview"      
+# collector bag inventory
+get  "/api/collector/bags",                   to: "collector_bags#index"
+post "/api/collector/bags",                   to: "collector_bags#create"
+
+# collector collection schedule
+get  "/api/collector/schedules",              to: "collector_schedules#index"
+put  "/api/collector/schedules/:building_id", to: "collector_schedules#update"
+post "/api/collector/pickups",                to: "collector_schedules#pickup"
 
 get   '/api/hotspot_loyalty_rewards',  to: 'hotspot_loyalty_settings#rewards'
 patch '/api/hotspot_loyalty_rewards',  to: 'hotspot_loyalty_settings#update_rewards'

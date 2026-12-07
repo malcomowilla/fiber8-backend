@@ -4,7 +4,6 @@ class CollectorDashboardController < ApplicationController
   def show
     zone = Time.find_zone(CollectorTransaction::ZONE)
     month = zone.now.all_month
-    price = CollectorTransaction::PACK_PRICE.to_f
     payments = CollectorTransaction.where(kind: "payment", status: "completed")
 
     month_paid = payments.where(created_at: month).group(:collector_customer_id).sum(:gross)
@@ -12,14 +11,22 @@ class CollectorDashboardController < ApplicationController
     building_total = payments.group(:collector_building_id).sum(:gross)
     building_month = payments.where(created_at: month).group(:collector_building_id).sum(:gross)
 
-    # a customer is "paid" for the month once they have paid at least one pack price this month
+    # bags currently with each customer = issued minus returned
+    bag_sums = CollectorBagMovement.where(kind: %w[issued returned])
+                                   .group(:collector_customer_id, :kind).sum(:quantity)
+    bags_with = Hash.new(0)
+    bag_sums.each { |(cid, kind), qty| bags_with[cid] += (kind == "issued" ? qty : -qty) }
+
+    # a customer is "paid" for the month once they have paid at least their monthly fee this month
     customers = CollectorCustomer.order(:name).map do |c|
       paid = month_paid[c.id].to_f
+      fee = c.fee.to_f
       c.as_row.merge(
         paidThisMonth: paid,
-        payStatus: paid >= price ? "paid" : (paid.positive? ? "partial" : "unpaid"),
-        shortBy: [price - paid, 0].max,
-        lastPaidAt: last_paid[c.id]&.in_time_zone(zone)&.strftime("%d %b %Y")
+        payStatus: paid >= fee ? "paid" : (paid.positive? ? "partial" : "unpaid"),
+        shortBy: [fee - paid, 0].max,
+        lastPaidAt: last_paid[c.id]&.in_time_zone(zone)&.strftime("%d %b %Y"),
+        bagsIssued: [bags_with[c.id], 0].max
       )
     end
 
@@ -39,7 +46,7 @@ class CollectorDashboardController < ApplicationController
       config: {
         company: ActsAsTenant.current_tenant.company_name,
         paybill: CollectorTransaction::PAYBILL,
-        packPrice: price,
+        monthlyFee: CollectorTransaction::MONTHLY_FEE.to_f,
         feeRate: CollectorTransaction::FEE_RATE.to_f,
         minWithdrawal: CollectorTransaction::MIN_WITHDRAWAL.to_f,
         payoutPhone: current_collector.phone_number
