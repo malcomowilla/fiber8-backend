@@ -4,8 +4,8 @@ class SystemAdminsController < ApplicationController
     # these actions are only for a logged in system admin
     before_action :require_system_admin, only: %i[
       client_accounts_overview sms_wallet_purchases invoice_payments
-      collector_registrations update_collector_status destroy_collector,
-      payment_overview
+      collector_registrations update_collector_status destroy_collector payment_overview
+      
     ]
 
 
@@ -20,54 +20,6 @@ class SystemAdminsController < ApplicationController
 
 
 
-STREAMS = %w[isp_plan sms_credits collector].freeze
-
-def payment_overview
-  zone = Time.find_zone(CollectorTransaction::ZONE)
-  now = zone.now
-  year = params[:year].to_i
-  year = now.year unless year.between?(2020, 2100)
-  range = zone.local(year, 1, 1).all_year
-
-  rows = ActsAsTenant.without_tenant do
-    isp = InvoicePayment.where(paid_at: range)
-            .pluck(:account_id, :reference, :payer_name, :phone_number, :amount, :paid_at)
-            .map { |a, ref, who, ph, amt, at| { stream: "isp_plan", account_id: a, reference: ref, payer: who, phone: ph, amount: amt.to_f, income: amt.to_f, at: at } }
-
-    sms = TenantSmsWalletTransaction.where(transaction_type: "purchase", status: "completed", created_at: range)
-            .pluck(:account_id, :reference, :amount, :created_at)
-            .map { |a, ref, amt, at| { stream: "sms_credits", account_id: a, reference: ref, payer: nil, phone: nil, amount: amt.to_f, income: amt.to_f, at: at } }
-
-    # for collectors the customers' money is "amount", only the fee is platform income
-    col = CollectorTransaction.unscoped.where(kind: "payment", status: "completed", created_at: range)
-            .pluck(:account_id, :reference, :customer_name, :gross, :fee, :created_at)
-            .map { |a, ref, who, gross, fee, at| { stream: "collector", account_id: a, reference: ref, payer: who, phone: nil, amount: gross.to_f, income: fee.to_f, at: at } }
-
-    isp + sms + col
-  end
-
-  rows.each { |r| r[:at] = r[:at].in_time_zone(zone) }
-
-  accounts = Account.unscoped.where(id: rows.map { |r| r[:account_id] }.uniq).index_by(&:id)
-  name_for = ->(id) { a = accounts[id]; a && (a.account_type == "collector" ? a.company_name : a.subdomain) }
-
-  in_day   = ->(r) { r[:at].to_date == now.to_date }
-  in_month = ->(r) { r[:at].year == now.year && r[:at].month == now.month }
-
-  render json: {
-    year: year,
-    periods: { today: stream_totals(rows.select(&in_day)), thisMonth: stream_totals(rows.select(&in_month)), year: stream_totals(rows) },
-    monthly: (1..12).map { |m| { label: Date::ABBR_MONTHNAMES[m], streams: stream_totals(rows.select { |r| r[:at].month == m }) } },
-    byCompany: rows.group_by { |r| [r[:stream], r[:account_id]] }.map { |(stream, id), rs|
-      { stream: stream, company: name_for.call(id) || "Unknown", count: rs.size,
-        amount: rs.sum { |r| r[:amount] }.round(2), income: rs.sum { |r| r[:income] }.round(2) }
-    }.sort_by { |c| -c[:amount] }.first(50),
-    recent: rows.sort_by { |r| r[:at] }.reverse.first(100).map { |r|
-      { stream: r[:stream], company: name_for.call(r[:account_id]), reference: r[:reference], payer: r[:payer],
-        phone: r[:phone], amount: r[:amount], income: r[:income], paid_at: r[:at] }
-    }
-  }
-end
 
 
 
@@ -1022,18 +974,69 @@ end
     head :no_content
   end
 
+
+
+
+
+
+
+
+  STREAMS = %w[isp_plan sms_credits collector].freeze
+
+def payment_overview
+  zone = Time.find_zone(CollectorTransaction::ZONE)
+  now = zone.now
+  year = params[:year].to_i
+  year = now.year unless year.between?(2020, 2100)
+  range = zone.local(year, 1, 1).all_year
+
+  rows = ActsAsTenant.without_tenant do
+    isp = InvoicePayment.where(paid_at: range)
+            .pluck(:account_id, :reference, :payer_name, :phone_number, :amount, :paid_at)
+            .map { |a, ref, who, ph, amt, at| { stream: "isp_plan", account_id: a, reference: ref, payer: who, phone: ph, amount: amt.to_f, income: amt.to_f, at: at } }
+
+    sms = TenantSmsWalletTransaction.where(transaction_type: "purchase", status: "completed", created_at: range)
+            .pluck(:account_id, :reference, :amount, :created_at)
+            .map { |a, ref, amt, at| { stream: "sms_credits", account_id: a, reference: ref, payer: nil, phone: nil, amount: amt.to_f, income: amt.to_f, at: at } }
+
+    # for collectors the customers' money is "amount", only the fee is platform income
+    col = CollectorTransaction.unscoped.where(kind: "payment", status: "completed", created_at: range)
+            .pluck(:account_id, :reference, :customer_name, :gross, :fee, :created_at)
+            .map { |a, ref, who, gross, fee, at| { stream: "collector", account_id: a, reference: ref, payer: who, phone: nil, amount: gross.to_f, income: fee.to_f, at: at } }
+
+    isp + sms + col
+  end
+
+  rows.each { |r| r[:at] = r[:at].in_time_zone(zone) }
+
+  accounts = Account.unscoped.where(id: rows.map { |r| r[:account_id] }.uniq).index_by(&:id)
+  name_for = ->(id) { a = accounts[id]; a && (a.account_type == "collector" ? a.company_name : a.subdomain) }
+
+  in_day   = ->(r) { r[:at].to_date == now.to_date }
+  in_month = ->(r) { r[:at].year == now.year && r[:at].month == now.month }
+
+  render json: {
+    year: year,
+    periods: { today: stream_totals(rows.select(&in_day)), thisMonth: stream_totals(rows.select(&in_month)), year: stream_totals(rows) },
+    monthly: (1..12).map { |m| { label: Date::ABBR_MONTHNAMES[m], streams: stream_totals(rows.select { |r| r[:at].month == m }) } },
+    byCompany: rows.group_by { |r| [r[:stream], r[:account_id]] }.map { |(stream, id), rs|
+      { stream: stream, company: name_for.call(id) || "Unknown", count: rs.size,
+        amount: rs.sum { |r| r[:amount] }.round(2), income: rs.sum { |r| r[:income] }.round(2) }
+    }.sort_by { |c| -c[:amount] }.first(50),
+    recent: rows.sort_by { |r| r[:at] }.reverse.first(100).map { |r|
+      { stream: r[:stream], company: name_for.call(r[:account_id]), reference: r[:reference], payer: r[:payer],
+        phone: r[:phone], amount: r[:amount], income: r[:income], paid_at: r[:at] }
+    }
+  }
+end
+
+
   private
     # Use callbacks to share common setup or constraints between actions.
     def set_system_admin
       @system_admin = SystemAdmin.find(params[:id])
     end
 
-
-    def stream_totals(rs)
-  STREAMS.to_h do |s|
-    x = rs.select { |r| r[:stream] == s }
-    [s, { count: x.size, amount: x.sum { |r| r[:amount] }.round(2), income: x.sum { |r| r[:income] }.round(2) }]
-  end
 
     # Blocks the action unless a system admin is logged in.
     # current_system_admin may already have rendered a 401 on a bad token, so don't render twice.
@@ -1204,7 +1207,12 @@ end
     end
 
 
-
+def stream_totals(rs)
+  STREAMS.to_h do |s|
+    x = rs.select { |r| r[:stream] == s }
+    [s, { count: x.size, amount: x.sum { |r| r[:amount] }.round(2), income: x.sum { |r| r[:income] }.round(2) }]
+  end
+end
 
   
 
