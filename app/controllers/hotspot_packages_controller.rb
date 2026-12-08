@@ -1756,60 +1756,8 @@ end
 
 
   def sync_package_natively(pkg, old_name = nil)
-  nas = NasRouter.find_by(name: pkg.nas_router)
-  return pkg.update(sync_status: 'failed', sync_error: 'No router assigned') unless nas
+   HotspotPackageSyncer.call(pkg, old_name)
 
-  session_timeout = validity_in_seconds(pkg)
-  rate_limit = "#{pkg.upload_limit}M/#{pkg.download_limit}M"
-
-  client = RouterosApiClient.new(nas.ip_address, nas.username.to_s, nas.password.to_s, timeout: 10)
-  client.connect
-
-  # Find the existing profile: old name first, then the stored router name, then the current name
-  candidates = [old_name, pkg.mikrotik_profile_name, pkg.name].compact_blank.uniq
-  existing_id = nil
-  candidates.each do |n|
-    reply = client.talk(['/ip/hotspot/user/profile/print', "?name=#{n}"])
-    sentence = reply.find { |s| s.first == '!re' }
-    existing_id = sentence&.find { |w| w.start_with?('=.id=') }&.sub('=.id=', '')
-    break if existing_id
-  end
-
-  idle = pkg.idle_timeout_seconds.present? ? "#{pkg.idle_timeout_seconds}s" : 'none'
-
-  attrs = [
-    "=name=#{pkg.name}", # on 'set' this renames the profile
-    "=rate-limit=#{rate_limit}",
-    "=session-timeout=#{session_timeout}",
-    "=idle-timeout=#{idle}",
-    "=shared-users=#{pkg.shared_users}"
-  ]
-
-  reply =
-    if existing_id
-      client.talk(['/ip/hotspot/user/profile/set', "=.id=#{existing_id}"] + attrs)
-    else
-      client.talk(['/ip/hotspot/user/profile/add'] + attrs)
-    end
-
-  if reply.last.first == '!trap'
-    error_message = reply.last.find { |w| w.start_with?('=message=') }&.sub('=message=', '') || 'Unknown MikroTik error'
-    pkg.update(sync_status: 'failed', sync_error: error_message)
-  else
-    pkg.update(sync_status: 'synced', synced_at: Time.current, sync_error: nil,
-               mikrotik_profile_name: pkg.name)
-  end
-
-rescue RouterosApiClient::ApiError => e
-  pkg.update(sync_status: 'failed', sync_error: e.message)
-rescue Errno::ETIMEDOUT, IO::TimeoutError
-  pkg.update(sync_status: 'failed', sync_error: "Router #{nas.ip_address} timed out")
-rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError => e
-  pkg.update(sync_status: 'failed', sync_error: "Router unreachable: #{e.message}")
-rescue => e
-  pkg.update(sync_status: 'failed', sync_error: e.message)
-ensure
-  client&.close
 end
 
 
