@@ -175,7 +175,6 @@ end
 
     assets = [
       { name: ACCOUNTS["1000"][0], amount: f(b["1000"]) },
-      { name: ACCOUNTS["1005"][0], amount: f(b["1005"]) },
       { name: ACCOUNTS["1010"][0], amount: f(b["1010"]) },
       { name: ACCOUNTS["1100"][0], amount: f(receivables) }
     ].reject { |r| r[:amount].zero? }
