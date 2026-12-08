@@ -154,63 +154,62 @@ end
   voucher = HotspotVoucher.find_by(voucher: params[:voucher])
   return render json: 'Voucher not found', status: :not_found unless voucher
 
-  package = HotspotPackage.find_by(name: voucher.package, account_id: voucher.account_id)
-  return render json: 'Package not found', status: :unprocessable_entity unless package
+  routers = NasRouter.where(account_id: voucher.account_id).to_a
+  return render json: 'Router not found', status: :unprocessable_entity if routers.empty?
 
-  nas = NasRouter.find_by(name: package.nas_router, account_id: voucher.account_id)
-  return render json: 'Router not found', status: :unprocessable_entity unless nas
+  logged_out = false
+  last_error = nil
 
-  begin
-    active_users = RestClient::Request.execute(
-      method: :get,
-      url: "http://#{nas.ip_address}/rest/ip/hotspot/active",
-      user: nas.username,
-      password: nas.password
-    )
+  routers.each do |nas|
+    begin
+      active_users = RestClient::Request.execute(
+        method: :get,
+        url: "http://#{nas.ip_address}/rest/ip/hotspot/active",
+        user: nas.username,
+        password: nas.password,
+        timeout: 5,
+        open_timeout: 3
+      )
 
-    users = JSON.parse(active_users.body)
-    active = users.find { |u| u["user"] == voucher.voucher }
-
-    unless active
-      return render json: 'User is not currently online', status: :unprocessable_entity
+      JSON.parse(active_users.body).select { |u| u["user"] == voucher.voucher }.each do |active|
+        RestClient::Request.execute(
+          method: :post,
+          url: "http://#{nas.ip_address}/rest/ip/hotspot/active/remove",
+          user: nas.username,
+          password: nas.password,
+          payload: { ".id": active[".id"] }.to_json,
+          headers: { content_type: :json },
+          timeout: 5,
+          open_timeout: 3
+        )
+        logged_out = true
+      end
+    rescue RestClient::Unauthorized
+      Rails.logger.info "REST auth failed for router #{nas.ip_address}"
+      last_error = 'Router authentication failed'
+    rescue RestClient::ExceptionWithResponse => e
+      Rails.logger.info "MikroTik REST error on #{nas.ip_address}: #{e.response}"
+      last_error = 'Router error'
+    rescue StandardError => e
+      Rails.logger.info "REST error logging out on #{nas.ip_address}: #{e.message}"
+      last_error = 'Failed to log out user'
     end
+  end
 
-    response = RestClient::Request.execute(
-      method: :post,
-      url: "http://#{nas.ip_address}/rest/ip/hotspot/active/remove",
-      user: nas.username,
-      password: nas.password,
-      payload: { ".id": active[".id"] }.to_json,
-      headers: { content_type: :json }
-    )
-
-    if response.code == 200
-      HotspotVoucherChannel.broadcast_to(@account, {
-        type: "voucher_online",
-        is_online: false,
-        voucher: voucher,
-        id: voucher.id
-      })
-
-      render json: 'Successfully logged out user', status: :ok
-    else
-      render json: 'Failed to log out user', status: :unprocessable_entity
-    end
-
-  rescue RestClient::Unauthorized
-    Rails.logger.info "REST auth failed for router #{nas.ip_address}"
-    render json: 'Router authentication failed', status: :unprocessable_entity
-
-  rescue RestClient::ExceptionWithResponse => e
-    Rails.logger.info "MikroTik REST error on #{nas.ip_address}: #{e.response}"
-    render json: 'Router error', status: :unprocessable_entity
-
-  rescue StandardError => e
-    Rails.logger.info "REST error logging in device #{nas.ip_address}: #{e.message}"
-    render json: 'Failed to log out user', status: :unprocessable_entity
+  if logged_out
+    HotspotVoucherChannel.broadcast_to(@account, {
+      type: "voucher_online",
+      is_online: false,
+      voucher: voucher,
+      id: voucher.id
+    })
+    render json: 'Successfully logged out user', status: :ok
+  elsif last_error
+    render json: last_error, status: :unprocessable_entity
+  else
+    render json: 'User is not currently online', status: :unprocessable_entity
   end
 end
-
 
 
 
@@ -2824,79 +2823,55 @@ end
 
 
 def delete_voucher_natively(voucher)
-  package = HotspotPackage.find_by(
-    name: voucher.package,
-    account_id: voucher.account_id
-  )
+  routers = NasRouter.where(account_id: voucher.account_id).to_a
+  return { success: false, error: "No routers found for this account" } if routers.empty?
 
-  nas = NasRouter.find_by(name: package&.nas_router)
+  errors = []
 
-  return {
-    success: false,
-    error: "No router specified or router not found"
-  } unless nas
+  routers.each do |nas|
+    client = nil
+    begin
+      client = RouterosApiClient.new(nas.ip_address, nas.username.to_s, nas.password.to_s, timeout: 10)
+      client.connect
 
-  client = RouterosApiClient.new(nas.ip_address, nas.username.to_s, nas.password.to_s, timeout: 10)
-  client.connect
+      # 1. kick active session(s) on THIS router using THIS router's .id
+      active_reply = client.talk(['/ip/hotspot/active/print', "?user=#{voucher.voucher}"])
+      active_reply.select { |s| s.first == '!re' }.each do |sentence|
+        active_id = sentence_to_hash(sentence)['.id']
+        client.talk(['/ip/hotspot/active/remove', "=.id=#{active_id}"]) if active_id.present?
+      end
 
-  # ---------------------------------------------------------
-  # 1. Disconnect active session(s) first
-  # ---------------------------------------------------------
-  active_sessions = get_active_sessions(voucher.voucher)
+      # 2. remove the hotspot user on this router (if it exists here)
+      user_reply = client.talk(['/ip/hotspot/user/print', "?name=#{voucher.voucher}"])
+      user_sentence = user_reply.find { |s| s.first == '!re' }
+      next unless user_sentence
 
-  active_sessions.to_a.each do |session|
-    session_id = session[".id"]
-    next unless session_id.present?
+      user_id = sentence_to_hash(user_sentence)['.id']
+      unless user_id.present?
+        errors << "#{nas.name || nas.ip_address}: user found but has no .id"
+        next
+      end
 
-    client.talk(['/ip/hotspot/active/remove', "=.id=#{session_id}"])
+      Rails.logger.info "Deleting MikroTik hotspot user '#{voucher.voucher}' (.id=#{user_id}) on #{nas.name || nas.ip_address}"
+      remove_reply = client.talk(['/ip/hotspot/user/remove', "=.id=#{user_id}"])
+
+      if remove_reply.last.first == '!trap'
+        msg = remove_reply.last.find { |w| w.start_with?('=message=') }&.sub('=message=', '') || 'Unknown MikroTik error'
+        errors << "#{nas.name || nas.ip_address}: #{msg}"
+      end
+
+    rescue Errno::ETIMEDOUT, IO::TimeoutError
+      errors << "#{nas.name || nas.ip_address}: timed out"
+    rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError => e
+      errors << "#{nas.name || nas.ip_address}: unreachable (#{e.message})"
+    rescue => e
+      errors << "#{nas.name || nas.ip_address}: #{e.message}"
+    ensure
+      client&.close
+    end
   end
 
-  # ---------------------------------------------------------
-  # 2. Find the MikroTik user by voucher name
-  # ---------------------------------------------------------
-  reply = client.talk(['/ip/hotspot/user/print', "?name=#{voucher.voucher}"])
-  user_sentence = reply.find { |s| s.first == '!re' }
-
-  # User doesn't exist on MikroTik anymore
-  unless user_sentence
-    return { success: true }
-  end
-
-  user_id = user_sentence.find { |w| w.start_with?('=.id=') }&.sub('=.id=', '')
-
-  unless user_id.present?
-    return {
-      success: false,
-      error: "MikroTik hotspot user found but has no .id"
-    }
-  end
-
-  Rails.logger.info(
-    "Deleting MikroTik hotspot user '#{voucher.voucher}' with .id=#{user_id}"
-  )
-
-  # ---------------------------------------------------------
-  # 3. Delete using MikroTik .id
-  # ---------------------------------------------------------
-  remove_reply = client.talk(['/ip/hotspot/user/remove', "=.id=#{user_id}"])
-
-  if remove_reply.last.first == '!trap'
-    error_message = remove_reply.last.find { |w| w.start_with?('=message=') }&.sub('=message=', '') || 'Unknown MikroTik error'
-    { success: false, error: error_message }
-  else
-    { success: true }
-  end
-
-rescue RouterosApiClient::ApiError => e
-  { success: false, error: e.message }
-rescue Errno::ETIMEDOUT, IO::TimeoutError
-  { success: false, error: "Router #{nas.ip_address} timed out" }
-rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError => e
-  { success: false, error: "Router #{nas.ip_address} unreachable: #{e.message}" }
-rescue => e
-  { success: false, error: e.message }
-ensure
-  client&.close
+  errors.empty? ? { success: true } : { success: false, error: errors.join('; ') }
 end
 
 
