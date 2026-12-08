@@ -7,6 +7,10 @@ class HotspotExpirationJob
 
   SSH_CONNECT_TIMEOUT = 5 # seconds - fail fast instead of hanging on a dead router
 
+  API_TIMEOUT = 5 # seconds - fail fast instead of hanging on a dead router
+  API_PORT    = 8728
+
+
   def perform
     @failed_routers = {} # router_ip => true, reset per job run
 
@@ -110,14 +114,13 @@ class HotspotExpirationJob
   # the wrong router and leave the customer online. Removing a user that isn't
   # active on a router is a harmless no-op, and one SSH session per router
   # handles all the codes at once.
-  def logout_hotspot_users(codes, tenant)
-    # voucher codes go into a router command, keep only safe characters
+   def logout_hotspot_users(codes, tenant)
     safe_codes = codes.map { |c| c.to_s.gsub(/[^A-Za-z0-9_\-]/, '') }.reject(&:blank?).uniq
     return if safe_codes.empty?
 
     NasRouter.where(account_id: tenant.id).find_each do |router|
       router_ip = router.ip_address
-      label = router.name || router_ip
+      label     = router.name || router_ip
 
       if @failed_routers[router_ip]
         Rails.logger.info("Skipping logouts on router #{label}: already unreachable earlier in this run")
@@ -125,29 +128,42 @@ class HotspotExpirationJob
       end
 
       begin
-        Net::SSH.start(
-          router_ip,
-          router.username,
-          password: router.password,
-          verify_host_key: :never,
-          non_interactive: true,
-          timeout: SSH_CONNECT_TIMEOUT
-        ) do |ssh|
-          safe_codes.each do |code|
-            ssh.exec!("/ip hotspot active remove [find user=\"#{code}\"]")
+        RouterosApiClient.open(
+          router_ip, router.username, router.password,
+          port: API_PORT, timeout: API_TIMEOUT
+        ) do |api|
+          # One call to fetch all active sessions, then remove the matching ones.
+          active = api.print('/ip/hotspot/active', [], proplist: %w[.id user])
+          ids    = active.select { |row| safe_codes.include?(row['user']) }.map { |row| row['.id'] }
+
+          ids.each do |id|
+            begin
+              api.talk(['/ip/hotspot/active/remove', "=.id=#{id}"])
+            rescue RouterosApiClient::ApiError => e
+              # session may have already ended between print and remove
+              Rails.logger.info("Router #{label}: could not remove session #{id}: #{e.message}")
+            end
           end
-          Rails.logger.info("Logout sweep done on router #{label}: #{safe_codes.size} voucher(s)")
+
+          Rails.logger.info("Logout sweep done on router #{label}: #{ids.size} active session(s) removed for #{safe_codes.size} expired voucher(s)")
         end
-      rescue Net::SSH::AuthenticationFailed
-        Rails.logger.info("SSH authentication failed for MikroTik router #{label}")
-      rescue Net::SSH::ConnectionTimeout, Errno::ETIMEDOUT, Errno::EHOSTUNREACH, Errno::ECONNREFUSED => e
-        @failed_routers[router_ip] = true
-        Rails.logger.info("Router #{label} unreachable (#{e.class}), skipping it for the rest of this run")
+      rescue RouterosApiClient::ApiError => e
+        # Covers: cannot reach host/port, login failure, timeout, connection closed
+        if e.message.start_with?('Cannot reach') || e.message.include?('too long') || e.message.include?('Connection closed')
+          @failed_routers[router_ip] = true
+          Rails.logger.info("Router #{label} unreachable (#{e.message}), skipping it for the rest of this run")
+        else
+          Rails.logger.info("API error on router #{label}: #{e.message}")
+        end
       rescue StandardError => e
         Rails.logger.info("Failed logout sweep on router #{label}: #{e.message}")
       end
     end
   end
+
+
+
+
 
   def send_expiration_sms(voucher, tenant)
     provider = tenant&.sms_provider_setting.present? && tenant.sms_provider_setting&.sms_provider
