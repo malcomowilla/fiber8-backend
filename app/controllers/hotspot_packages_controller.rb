@@ -1356,10 +1356,13 @@ end
       end
     end
 
+
+    old_name = @hotspot_package.name  
+
     if @hotspot_package.update(attrs)
       unless use_radius
         if ActiveModel::Type::Boolean.new.cast(params[:sync_to_mikrotik])
-          sync_package_natively(@hotspot_package)
+          sync_package_natively(@hotspot_package, old_name)
         end
       end
 
@@ -1752,60 +1755,62 @@ end
 
 
 
-  def sync_package_natively(pkg)
-    nas = NasRouter.find_by(name: pkg.nas_router)
-    return pkg.update(sync_status: 'failed', sync_error: 'No router assigned') unless nas
+  def sync_package_natively(pkg, old_name = nil)
+  nas = NasRouter.find_by(name: pkg.nas_router)
+  return pkg.update(sync_status: 'failed', sync_error: 'No router assigned') unless nas
 
-    session_timeout = validity_in_seconds(pkg)
-    rate_limit = "#{pkg.upload_limit}M/#{pkg.download_limit}M"
+  session_timeout = validity_in_seconds(pkg)
+  rate_limit = "#{pkg.upload_limit}M/#{pkg.download_limit}M"
 
-    client = RouterosApiClient.new(nas.ip_address, nas.username.to_s, nas.password.to_s, timeout: 10)
-    client.connect
+  client = RouterosApiClient.new(nas.ip_address, nas.username.to_s, nas.password.to_s, timeout: 10)
+  client.connect
 
-    # RouterOS 'add' fails with "already have such entry" if a profile with
-    # this name exists — so look it up first and 'set' it instead when found,
-    # rather than blindly adding every time (which the old REST PUT call
-    # happened to tolerate but the binary API's 'add' command will not).
-    existing = client.talk(['/ip/hotspot/user/profile/print', "?name=#{pkg.name}"])
-    existing_sentence = existing.find { |s| s.first == '!re' }
-    existing_id = existing_sentence&.find { |w| w.start_with?('=.id=') }&.sub('=.id=', '')
-    idle = pkg.idle_timeout_seconds.present? ? "#{pkg.idle_timeout_seconds}s" : 'none'
+  # Find the existing profile: old name first, then the stored router name, then the current name
+  candidates = [old_name, pkg.mikrotik_profile_name, pkg.name].compact_blank.uniq
+  existing_id = nil
+  candidates.each do |n|
+    reply = client.talk(['/ip/hotspot/user/profile/print', "?name=#{n}"])
+    sentence = reply.find { |s| s.first == '!re' }
+    existing_id = sentence&.find { |w| w.start_with?('=.id=') }&.sub('=.id=', '')
+    break if existing_id
+  end
 
+  idle = pkg.idle_timeout_seconds.present? ? "#{pkg.idle_timeout_seconds}s" : 'none'
 
-    attrs = [
-      "=name=#{pkg.name}",
-      "=rate-limit=#{rate_limit}",
-      "=session-timeout=#{session_timeout}",
-       "=idle-timeout=#{idle}",
-      "=shared-users=#{pkg.shared_users}"
+  attrs = [
+    "=name=#{pkg.name}", # on 'set' this renames the profile
+    "=rate-limit=#{rate_limit}",
+    "=session-timeout=#{session_timeout}",
+    "=idle-timeout=#{idle}",
+    "=shared-users=#{pkg.shared_users}"
+  ]
 
-    ]
-
-    reply =
-      if existing_id
-        client.talk(['/ip/hotspot/user/profile/set', "=.id=#{existing_id}"] + attrs)
-      else
-        client.talk(['/ip/hotspot/user/profile/add'] + attrs)
-      end
-
-    if reply.last.first == '!trap'
-      error_message = reply.last.find { |w| w.start_with?('=message=') }&.sub('=message=', '') || 'Unknown MikroTik error'
-      pkg.update(sync_status: 'failed', sync_error: error_message)
+  reply =
+    if existing_id
+      client.talk(['/ip/hotspot/user/profile/set', "=.id=#{existing_id}"] + attrs)
     else
-      pkg.update(sync_status: 'synced', synced_at: Time.current, sync_error: nil, nas_router: pkg.nas_router)
+      client.talk(['/ip/hotspot/user/profile/add'] + attrs)
     end
 
-  rescue RouterosApiClient::ApiError => e
-    pkg.update(sync_status: 'failed', sync_error: e.message)
-  rescue Errno::ETIMEDOUT, IO::TimeoutError
-    pkg.update(sync_status: 'failed', sync_error: "Router #{nas.ip_address} timed out")
-  rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError => e
-    pkg.update(sync_status: 'failed', sync_error: "Router unreachable: #{e.message}")
-  rescue => e
-    pkg.update(sync_status: 'failed', sync_error: e.message)
-  ensure
-    client&.close
+  if reply.last.first == '!trap'
+    error_message = reply.last.find { |w| w.start_with?('=message=') }&.sub('=message=', '') || 'Unknown MikroTik error'
+    pkg.update(sync_status: 'failed', sync_error: error_message)
+  else
+    pkg.update(sync_status: 'synced', synced_at: Time.current, sync_error: nil,
+               mikrotik_profile_name: pkg.name)
   end
+
+rescue RouterosApiClient::ApiError => e
+  pkg.update(sync_status: 'failed', sync_error: e.message)
+rescue Errno::ETIMEDOUT, IO::TimeoutError
+  pkg.update(sync_status: 'failed', sync_error: "Router #{nas.ip_address} timed out")
+rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError => e
+  pkg.update(sync_status: 'failed', sync_error: "Router unreachable: #{e.message}")
+rescue => e
+  pkg.update(sync_status: 'failed', sync_error: e.message)
+ensure
+  client&.close
+end
 
 
 

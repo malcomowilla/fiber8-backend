@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_08_115317) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_08_185451) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -897,6 +897,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_08_115317) do
     t.integer "idle_timeout_seconds"
     t.boolean "loyalty_redeemable", default: false, null: false
     t.integer "loyalty_points_cost"
+    t.string "mikrotik_profile_name"
     t.index ["enabled"], name: "index_hotspot_packages_on_enabled"
     t.index ["name"], name: "index_hotspot_packages_on_name"
   end
