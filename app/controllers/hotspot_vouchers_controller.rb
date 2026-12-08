@@ -2161,6 +2161,7 @@ def claim_loyalty_reward
   tenant = ActsAsTenant.current_tenant
   phone  = params[:phone_number].to_s
   ip, mac = params[:ip], params[:mac]
+  package = HotspotPackage.find_by(id: params[:package_id], enabled: true, loyalty_redeemable: true)
 
   if HotspotBlockedNumber.blocked?(tenant.id, phone: phone, mac: mac)
     return render json: { error: 'This number cannot use hotspot access on this network.' }, status: :forbidden
@@ -2176,7 +2177,6 @@ end
 
 
 
-  package = HotspotPackage.find_by(id: params[:package_id], enabled: true, loyalty_redeemable: true)
   return render json: { error: 'That reward is no longer available.' }, status: :not_found unless package
   router = NasRouter.find_by(name: params[:router])
   return render json: { error: 'Router not found' }, status: :unprocessable_entity unless router
