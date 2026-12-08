@@ -217,6 +217,14 @@ resources :nas_routers, path: 'nas_routers' do
   end
 end
 
+
+
+get    "/api/collector/accounting",        to: "collector_accounting#show"
+get    "/api/collector/accounting/export", to: "collector_accounting#export"
+get    "/api/collector/entries",           to: "collector_manual_entries#index"
+post   "/api/collector/entries",           to: "collector_manual_entries#create"
+delete "/api/collector/entries/:id",       to: "collector_manual_entries#destroy"
+
 get  "/api/payment_overview", to: "system_admins#payment_overview"      
 # collector bag inventory
 get  "/api/collector/bags",                   to: "collector_bags#index"

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_07_060703) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_08_115317) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -455,6 +455,19 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_07_060703) do
     t.index ["collector_customer_id"], name: "index_collector_invoices_on_collector_customer_id"
   end
 
+  create_table "collector_manual_entries", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "kind", null: false
+    t.string "category"
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.date "entry_date", null: false
+    t.string "description"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "entry_date"], name: "index_collector_manual_entries_on_account_id_and_entry_date"
+    t.index ["account_id"], name: "index_collector_manual_entries_on_account_id"
+  end
+
   create_table "collector_pickups", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "collector_building_id", null: false
@@ -503,11 +516,16 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_07_060703) do
     t.string "unit"
     t.string "account_code"
     t.string "request_ip"
+    t.string "conversation_id"
+    t.string "failure_reason"
+    t.datetime "completed_at"
     t.index ["account_id", "created_at"], name: "index_collector_transactions_on_account_id_and_created_at"
     t.index ["account_id"], name: "index_collector_transactions_on_account_id"
     t.index ["collector_building_id"], name: "index_collector_transactions_on_collector_building_id"
     t.index ["collector_customer_id"], name: "index_collector_transactions_on_collector_customer_id"
+    t.index ["conversation_id"], name: "index_collector_transactions_on_conversation_id", unique: true, where: "(conversation_id IS NOT NULL)"
     t.index ["reference"], name: "index_collector_transactions_on_reference", unique: true
+    t.index ["reference"], name: "index_collector_tx_unique_paybill_reference", unique: true, where: "(((kind)::text = 'payment'::text) AND ((source)::text = 'mpesa_paybill'::text) AND (reference IS NOT NULL))"
   end
 
   create_table "collector_unmatched_payments", force: :cascade do |t|
@@ -2386,6 +2404,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_07_060703) do
   add_foreign_key "collector_invoices", "accounts"
   add_foreign_key "collector_invoices", "collector_buildings", on_delete: :nullify
   add_foreign_key "collector_invoices", "collector_customers", on_delete: :nullify
+  add_foreign_key "collector_manual_entries", "accounts"
   add_foreign_key "collector_pickups", "accounts"
   add_foreign_key "collector_pickups", "collector_buildings"
   add_foreign_key "collector_schedules", "accounts"
