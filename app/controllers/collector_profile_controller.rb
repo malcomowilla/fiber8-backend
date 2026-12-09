@@ -1,7 +1,7 @@
 # Profile for the signed-in collector admin: view account details, change username, change password.
-# Tenant comes from the logged-in collector (ActsAsTenant), so nothing here is scoped by account_id.
+# CollectorAuth sets the tenant from the logged-in collector, so nothing here is scoped by account_id.
 class CollectorProfileController < ApplicationController
-  before_action :require_collector_login   # <- ASSUMPTION: use the same before_action as CollectorDashboardController
+  include CollectorAuth
 
   PASSWORD_PAUSE = 24.hours
 
@@ -12,7 +12,7 @@ class CollectorProfileController < ApplicationController
 
   # PATCH /api/collector/profile   { username, current_password }
   def update
-    user = current_collector                # <- ASSUMPTION: same helper the other collector controllers use
+    user = current_collector
     unless user.authenticate(params[:current_password].to_s)
       return render json: { error: "Current password is wrong." }, status: :unprocessable_entity
     end
@@ -51,14 +51,13 @@ class CollectorProfileController < ApplicationController
 
   def profile_json
     user = current_collector
-    account = user.account
     paused_until = user.password_changed_at && (user.password_changed_at + PASSWORD_PAUSE)
 
     {
       username: user.username,
       email: user.email,
-      company: account.company_name,   # <- ASSUMPTION: column name on Account
-      phone: account.phone_number,     # <- ASSUMPTION: payout phone column on Account
+      company: @collector_account.company_name,
+      phone: user.phone_number,
       withdrawalsPausedUntil: paused_until && paused_until > Time.current ? paused_until : nil
     }
   end
