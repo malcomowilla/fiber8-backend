@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_08_185451) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_09_200412) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -2342,6 +2342,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_08_185451) do
     t.string "withdrawal_otp"
     t.datetime "withdrawal_otp_sent_at"
     t.boolean "wallet_admin", default: false
+    t.datetime "password_changed_at"
+    t.string "reset_code_digest"
+    t.datetime "reset_code_sent_at"
+    t.integer "reset_attempts", default: 0, null: false
     t.index ["email"], name: "index_users_on_email"
   end
 
