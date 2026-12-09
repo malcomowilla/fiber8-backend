@@ -4,7 +4,10 @@ class CollectorPasswordMailer < ApplicationMailer
     @code = code
     mail(to: user.email, 
     from: 'support@owitech.co.ke',
-    subject: "Your TakaCollect password reset code"
+    subject: "Your TakaCollect password reset code",
+    category: 'Password Reset'
+
+    
     
     )
   end
