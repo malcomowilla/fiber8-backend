@@ -218,6 +218,11 @@ resources :nas_routers, path: 'nas_routers' do
 end
 
 
+post "/api/collector/password/forgot", to: "collector_password_resets#create"
+post "/api/collector/password/reset",  to: "collector_password_resets#update"
+get   "/api/collector/profile",          to: "collector_profile#show"
+patch "/api/collector/profile",          to: "collector_profile#update"
+post  "/api/collector/profile/password", to: "collector_profile#change_password"
 
 get    "/api/collector/accounting",        to: "collector_accounting#show"
 get    "/api/collector/accounting/export", to: "collector_accounting#export"
