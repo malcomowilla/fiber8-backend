@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_10_132102) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_10_204120) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1217,6 +1217,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_132102) do
     t.datetime "verified_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "free_trial_used_at"
     t.index ["email"], name: "index_market_buyers_on_email", unique: true
   end
 
@@ -1247,16 +1248,41 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_132102) do
     t.decimal "amount_due", precision: 10, scale: 2, default: "0.0", null: false
     t.datetime "paid_at"
     t.string "payment_reference"
-    t.date "starts_on"
-    t.date "ends_on"
     t.string "rejection_reason"
     t.integer "views_count", default: 0, null: false
     t.integer "contacts_count", default: 0, null: false
     t.integer "reports_count", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "starts_at"
+    t.datetime "ends_at"
+    t.datetime "approved_at"
+    t.string "billing", default: "daily", null: false
+    t.integer "days", default: 7, null: false
+    t.boolean "trial_requested", default: false, null: false
     t.index ["market_buyer_id"], name: "index_market_listings_on_market_buyer_id"
-    t.index ["status", "starts_on", "ends_on"], name: "index_market_listings_on_status_and_starts_on_and_ends_on"
+    t.index ["status", "starts_at", "ends_at"], name: "index_market_listings_on_status_and_starts_at_and_ends_at"
+  end
+
+  create_table "market_payments", force: :cascade do |t|
+    t.bigint "market_listing_id", null: false
+    t.bigint "market_buyer_id", null: false
+    t.decimal "amount", precision: 10, scale: 2, null: false
+    t.string "billing", null: false
+    t.integer "days", null: false
+    t.string "phone"
+    t.string "status", default: "pending", null: false
+    t.string "source", default: "mpesa", null: false
+    t.string "checkout_request_id"
+    t.string "merchant_request_id"
+    t.string "mpesa_receipt"
+    t.string "result_desc"
+    t.datetime "paid_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["checkout_request_id"], name: "index_market_payments_on_checkout_request_id", unique: true
+    t.index ["market_buyer_id"], name: "index_market_payments_on_market_buyer_id"
+    t.index ["market_listing_id"], name: "index_market_payments_on_market_listing_id"
   end
 
   create_table "nas", force: :cascade do |t|
@@ -2487,6 +2513,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_132102) do
   add_foreign_key "maintenance_settings", "accounts"
   add_foreign_key "market_events", "market_listings"
   add_foreign_key "market_listings", "market_buyers"
+  add_foreign_key "market_payments", "market_buyers"
+  add_foreign_key "market_payments", "market_listings"
   add_foreign_key "network_devices", "accounts"
   add_foreign_key "network_devices", "pops"
   add_foreign_key "package_routers", "ip_pools"

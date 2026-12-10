@@ -8,7 +8,7 @@ class MarketAdminController < ApplicationController
       buyers_pending: MarketBuyer.where(status: 'pending').count,
       listings_to_review: MarketListing.where(status: 'pending_review').count,
       live: MarketListing.live.count,
-      revenue_this_month: MarketListing.where(paid_at: Time.current.all_month).where.not(payment_reference: 'FREE-TRIAL').sum(:amount_due).to_f
+      revenue_this_month: MarketPayment.where(status: 'completed', paid_at: Time.current.all_month).sum(:amount).to_f
     }
   end
 
@@ -57,13 +57,6 @@ class MarketAdminController < ApplicationController
     render json: admin_json(listing)
   end
 
-  # First month free
-  def grant_free
-    listing = MarketListing.find(params[:id])
-    listing.grant_free!
-    render json: admin_json(listing)
-  end
-
   def extend
     listing = MarketListing.find(params[:id])
     listing.extend_30_days!
@@ -76,6 +69,13 @@ class MarketAdminController < ApplicationController
     render json: admin_json(listing)
   end
 
+  # Toggle "Sponsored" (shown first with a label). Sold by hand for now, so there is no buyer-facing price for it.
+  def feature
+    listing = MarketListing.find(params[:id])
+    listing.update!(plan: listing.plan == 'featured' ? 'standard' : 'featured')
+    render json: admin_json(listing)
+  end
+
   private
 
   def require_system_admin
@@ -84,8 +84,10 @@ class MarketAdminController < ApplicationController
   end
 
   def admin_json(l)
-    l.as_json(only: %i[id title material description price unit areas contact_phone plan status amount_due paid_at
-                       payment_reference starts_on ends_on rejection_reason views_count contacts_count reports_count created_at])
-     .merge(company: l.market_buyer.company_name, buyer_status: l.market_buyer.status, buyer_id: l.market_buyer_id)
+    l.as_json(only: %i[id title material description price unit areas contact_phone plan billing days amount_due paid_at
+                       payment_reference trial_requested approved_at starts_at ends_at rejection_reason
+                       views_count contacts_count reports_count created_at])
+     .merge(status: l.effective_status, company: l.market_buyer.company_name, buyer_status: l.market_buyer.status,
+            buyer_id: l.market_buyer_id, on_free_trial: l.on_free_trial?)
   end
 end

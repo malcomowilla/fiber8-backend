@@ -224,8 +224,18 @@ end
 
 
 
+# collectors (dashboard Market tab)
+get  '/api/collector/market',           to: 'market#index'
+post '/api/collector/market/:id/track', to: 'market#track'
 
 
+
+
+# public: prices (landing page + buyer portal read this)
+get    '/api/market/pricing',        to: 'market_buyers#pricing'
+
+# M-Pesa calls this after the buyer enters their PIN (keep the word "mpesa" out of the path, Safaricom can reject it)
+post   '/api/market/payment_callback', to: 'market_payment_callbacks#create'
 
 post   '/api/market/buyers/signup', to: 'market_buyers#signup'
 post   '/api/market/buyers/login',  to: 'market_buyers#login'
@@ -233,12 +243,15 @@ delete '/api/market/buyers/logout', to: 'market_buyers#logout'
 get    '/api/market/buyers/me',     to: 'market_buyers#me'
 
 # buyer's own listings
-get    '/api/market/my_listings',            to: 'market_buyer_listings#index'
-post   '/api/market/my_listings',            to: 'market_buyer_listings#create'
-patch  '/api/market/my_listings/:id',        to: 'market_buyer_listings#update'
-post   '/api/market/my_listings/:id/pause',  to: 'market_buyer_listings#pause'
-post   '/api/market/my_listings/:id/resume', to: 'market_buyer_listings#resume'
-post   '/api/market/my_listings/:id/pay',    to: 'market_buyer_listings#pay'
+get    '/api/market/my_listings',                         to: 'market_buyer_listings#index'
+post   '/api/market/my_listings',                         to: 'market_buyer_listings#create'
+patch  '/api/market/my_listings/:id',                     to: 'market_buyer_listings#update'
+post   '/api/market/my_listings/:id/pause',               to: 'market_buyer_listings#pause'
+post   '/api/market/my_listings/:id/resume',              to: 'market_buyer_listings#resume'
+post   '/api/market/my_listings/:id/pay',                 to: 'market_buyer_listings#pay'
+get    '/api/market/my_listings/:id/payment_status',      to: 'market_buyer_listings#payment_status'
+
+
 
 # collectors (dashboard Market tab)
 get  '/api/market',            to: 'market#index'

@@ -1,6 +1,7 @@
 class MarketBuyer < ApplicationRecord
   has_secure_password
   has_many :market_listings, dependent: :destroy
+  has_many :market_payments, dependent: :destroy
 
   TYPES = %w[recycler organic equipment transport ngo other].freeze
 
@@ -13,4 +14,5 @@ class MarketBuyer < ApplicationRecord
   before_validation { self.email = email.to_s.strip.downcase }
 
   def verified? = status == 'verified'
+  def free_trial_used? = free_trial_used_at.present?
 end
