@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_09_200412) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_10_132102) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1203,6 +1203,60 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_09_200412) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_maintenance_settings_on_account_id"
+  end
+
+  create_table "market_buyers", force: :cascade do |t|
+    t.string "company_name", null: false
+    t.string "contact_name"
+    t.string "email", null: false
+    t.string "phone_number", null: false
+    t.string "password_digest", null: false
+    t.string "buyer_type", default: "recycler", null: false
+    t.string "status", default: "pending", null: false
+    t.text "verification_notes"
+    t.datetime "verified_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email"], name: "index_market_buyers_on_email", unique: true
+  end
+
+  create_table "market_events", force: :cascade do |t|
+    t.bigint "market_listing_id", null: false
+    t.bigint "account_id"
+    t.string "kind", null: false
+    t.date "day", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["market_listing_id", "account_id", "kind", "day"], name: "idx_market_events_dedupe"
+    t.index ["market_listing_id"], name: "index_market_events_on_market_listing_id"
+  end
+
+  create_table "market_listings", force: :cascade do |t|
+    t.bigint "market_buyer_id", null: false
+    t.string "title", null: false
+    t.string "material", null: false
+    t.text "description"
+    t.decimal "price", precision: 10, scale: 2
+    t.string "unit", default: "kg", null: false
+    t.string "areas"
+    t.string "contact_phone", null: false
+    t.string "whatsapp_phone"
+    t.string "logo_url"
+    t.string "plan", default: "standard", null: false
+    t.string "status", default: "awaiting_payment", null: false
+    t.decimal "amount_due", precision: 10, scale: 2, default: "0.0", null: false
+    t.datetime "paid_at"
+    t.string "payment_reference"
+    t.date "starts_on"
+    t.date "ends_on"
+    t.string "rejection_reason"
+    t.integer "views_count", default: 0, null: false
+    t.integer "contacts_count", default: 0, null: false
+    t.integer "reports_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["market_buyer_id"], name: "index_market_listings_on_market_buyer_id"
+    t.index ["status", "starts_on", "ends_on"], name: "index_market_listings_on_status_and_starts_on_and_ends_on"
   end
 
   create_table "nas", force: :cascade do |t|
@@ -2431,6 +2485,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_09_200412) do
   add_foreign_key "ip_pools", "accounts"
   add_foreign_key "ip_pools", "nas_routers"
   add_foreign_key "maintenance_settings", "accounts"
+  add_foreign_key "market_events", "market_listings"
+  add_foreign_key "market_listings", "market_buyers"
   add_foreign_key "network_devices", "accounts"
   add_foreign_key "network_devices", "pops"
   add_foreign_key "package_routers", "ip_pools"

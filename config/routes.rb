@@ -218,6 +218,45 @@ resources :nas_routers, path: 'nas_routers' do
 end
 
 
+
+
+
+
+
+
+
+
+
+post   '/api/market/buyers/signup', to: 'market_buyers#signup'
+post   '/api/market/buyers/login',  to: 'market_buyers#login'
+delete '/api/market/buyers/logout', to: 'market_buyers#logout'
+get    '/api/market/buyers/me',     to: 'market_buyers#me'
+
+# buyer's own listings
+get    '/api/market/my_listings',            to: 'market_buyer_listings#index'
+post   '/api/market/my_listings',            to: 'market_buyer_listings#create'
+patch  '/api/market/my_listings/:id',        to: 'market_buyer_listings#update'
+post   '/api/market/my_listings/:id/pause',  to: 'market_buyer_listings#pause'
+post   '/api/market/my_listings/:id/resume', to: 'market_buyer_listings#resume'
+post   '/api/market/my_listings/:id/pay',    to: 'market_buyer_listings#pay'
+
+# collectors (dashboard Market tab)
+get  '/api/market',            to: 'market#index'
+post '/api/market/:id/track',  to: 'market#track'
+
+# system admin
+get   '/api/market_admin/overview',            to: 'market_admin#overview'
+get   '/api/market_admin/buyers',              to: 'market_admin#buyers'
+patch '/api/market_admin/buyers/:id',          to: 'market_admin#update_buyer'
+get   '/api/market_admin/listings',            to: 'market_admin#listings'
+post  '/api/market_admin/listings/:id/approve',    to: 'market_admin#approve'
+post  '/api/market_admin/listings/:id/reject',     to: 'market_admin#reject'
+post  '/api/market_admin/listings/:id/mark_paid',  to: 'market_admin#mark_paid'
+post  '/api/market_admin/listings/:id/grant_free', to: 'market_admin#grant_free'
+post  '/api/market_admin/listings/:id/extend',     to: 'market_admin#extend'
+post  '/api/market_admin/listings/:id/pause',      to: 'market_admin#pause'
+
+
 post "/api/collector/password/forgot", to: "collector_password_resets#create"
 post "/api/collector/password/reset",  to: "collector_password_resets#update"
 get   "/api/collector/profile",          to: "collector_profile#show"
