@@ -258,7 +258,7 @@ get  '/api/market',            to: 'market#index'
 post '/api/market/:id/track',  to: 'market#track'
 
 # system admin
-et   '/api/market_admin/overview',                to: 'market_admin#overview'
+get   '/api/market_admin/overview',                to: 'market_admin#overview'
 get   '/api/market_admin/buyers',                  to: 'market_admin#buyers'
 patch '/api/market_admin/buyers/:id',              to: 'market_admin#update_buyer'
 get   '/api/market_admin/listings',                to: 'market_admin#listings'
