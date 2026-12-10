@@ -1,5 +1,5 @@
 class MarketController < ApplicationController
-  before_action :require_collector_login   # delete this line + method below if your base class already does it
+  include CollectorAuth
 
   # GET /api/collector/market?material=plastic&area=Nairobi
   def index
@@ -30,4 +30,6 @@ class MarketController < ApplicationController
   def require_collector_login
     head :unauthorized unless defined?(current_user) && current_user
   end
+
+
 end
