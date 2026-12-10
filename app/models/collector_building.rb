@@ -12,3 +12,7 @@ class CollectorBuilding < ApplicationRecord
     { id: id, name: name, area: area, units: units }
   end
 end
+
+
+
+

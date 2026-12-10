@@ -21,3 +21,5 @@ class CollectorBagMovement < ApplicationRecord
       at: created_at.in_time_zone(CollectorTransaction::ZONE).strftime("%d %b %Y %H:%M") }
   end
 end
+
+

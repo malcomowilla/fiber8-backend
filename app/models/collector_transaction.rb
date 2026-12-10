@@ -4,7 +4,7 @@ class CollectorTransaction < ApplicationRecord
   PAYBILL        = ENV.fetch("COLLECTOR_PAYBILL", "4007893")
   MONTHLY_FEE    = BigDecimal("200")  # KSh flat per customer per month, however many bags they get
   PACK_PRICE     = MONTHLY_FEE        # temporary alias, delete once grep finds no uses
-  FEE_RATE       = BigDecimal("0.03") # platform fee 3% (only on money that came through the paybill)
+  FEE_RATE       = BigDecimal("0.02") # platform fee 3% (only on money that came through the paybill)
   MIN_WITHDRAWAL = BigDecimal("100")
   # set this to what your B2C shortcode allows
   DAILY_WITHDRAWAL_LIMIT = BigDecimal(ENV.fetch("COLLECTOR_DAILY_WITHDRAWAL_LIMIT", "150000"))
