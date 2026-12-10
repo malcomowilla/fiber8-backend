@@ -258,16 +258,16 @@ get  '/api/market',            to: 'market#index'
 post '/api/market/:id/track',  to: 'market#track'
 
 # system admin
-get   '/api/market_admin/overview',            to: 'market_admin#overview'
-get   '/api/market_admin/buyers',              to: 'market_admin#buyers'
-patch '/api/market_admin/buyers/:id',          to: 'market_admin#update_buyer'
-get   '/api/market_admin/listings',            to: 'market_admin#listings'
+et   '/api/market_admin/overview',                to: 'market_admin#overview'
+get   '/api/market_admin/buyers',                  to: 'market_admin#buyers'
+patch '/api/market_admin/buyers/:id',              to: 'market_admin#update_buyer'
+get   '/api/market_admin/listings',                to: 'market_admin#listings'
 post  '/api/market_admin/listings/:id/approve',    to: 'market_admin#approve'
 post  '/api/market_admin/listings/:id/reject',     to: 'market_admin#reject'
 post  '/api/market_admin/listings/:id/mark_paid',  to: 'market_admin#mark_paid'
-post  '/api/market_admin/listings/:id/grant_free', to: 'market_admin#grant_free'
 post  '/api/market_admin/listings/:id/extend',     to: 'market_admin#extend'
 post  '/api/market_admin/listings/:id/pause',      to: 'market_admin#pause'
+post  '/api/market_admin/listings/:id/feature',    to: 'market_admin#feature'
 
 
 post "/api/collector/password/forgot", to: "collector_password_resets#create"
