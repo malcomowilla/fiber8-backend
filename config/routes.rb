@@ -220,10 +220,11 @@ end
 
 
 
-
 get    '/api/adguard/settings',      to: 'adguard#settings'
 patch  '/api/adguard/settings',      to: 'adguard#update_settings'
 get    '/api/adguard/scripts',       to: 'adguard#scripts'
+post   '/api/adguard/detect',        to: 'adguard#detect'
+post   '/api/adguard/connect',       to: 'adguard#connect'
 get    '/api/adguard/diagnose',      to: 'adguard#diagnose'
 post   '/api/adguard/apply_rules',   to: 'adguard#apply_rules'
 post   '/api/adguard/configure',     to: 'adguard#configure'
@@ -234,7 +235,6 @@ get    '/api/adguard/clients',       to: 'adguard#clients'
 post   '/api/adguard/clients',       to: 'adguard#create_client'
 patch  '/api/adguard/clients/:id',   to: 'adguard#update_client'
 delete '/api/adguard/clients/:id',   to: 'adguard#destroy_client'
-
 
 # collectors (dashboard Market tab)
 get  '/api/collector/market',           to: 'market#index'
