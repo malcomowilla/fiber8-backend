@@ -39,6 +39,8 @@ class AdguardController < ApplicationController
     render json: result.merge(settings: setting_json)
   end
 
+  
+
   # Saves AdGuard login + address, applies router rules, then proves the API answers.
   def connect
     attrs = params.permit(:username, :password, :container_ip, :container_web_port, :access_mode, :container_name, :web_port)

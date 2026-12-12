@@ -27,7 +27,7 @@ class HotspotPackageSerializer < ActiveModel::Serializer
              :idle_timeout_value,
              :idle_timeout_unit,
              :idle_timeout_seconds,
-             :idle_timeout_label
+             :securenet,
 
 
 
