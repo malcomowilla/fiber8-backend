@@ -221,7 +221,19 @@ end
 
 
 
-
+get    '/api/adguard/settings',      to: 'adguard#settings'
+patch  '/api/adguard/settings',      to: 'adguard#update_settings'
+get    '/api/adguard/scripts',       to: 'adguard#scripts'
+get    '/api/adguard/diagnose',      to: 'adguard#diagnose'
+post   '/api/adguard/apply_rules',   to: 'adguard#apply_rules'
+post   '/api/adguard/configure',     to: 'adguard#configure'
+get    '/api/adguard/health',        to: 'adguard#health'
+post   '/api/adguard/container/:op', to: 'adguard#container_action'
+get    '/api/adguard/stats',         to: 'adguard#stats'
+get    '/api/adguard/clients',       to: 'adguard#clients'
+post   '/api/adguard/clients',       to: 'adguard#create_client'
+patch  '/api/adguard/clients/:id',   to: 'adguard#update_client'
+delete '/api/adguard/clients/:id',   to: 'adguard#destroy_client'
 
 
 # collectors (dashboard Market tab)

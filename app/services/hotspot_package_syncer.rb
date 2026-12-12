@@ -1,9 +1,9 @@
 class HotspotPackageSyncer
+  SECURENET_LIST = 'securenet'.freeze
+
   def self.call(pkg, old_name = nil)
     new(pkg, old_name).call
   end
-
-  
 
   def initialize(pkg, old_name = nil)
     @pkg = pkg
@@ -29,6 +29,15 @@ class HotspotPackageSyncer
       "=idle-timeout=#{idle}",
       "=shared-users=#{@pkg.shared_users}"
     ]
+
+    # SecureNet: put the user's IP in the "securenet" address-list on login so the
+    # router redirects their DNS to AdGuard. On a set, an empty value clears it;
+    # on an add, we simply leave it out when SecureNet is off.
+    if @pkg.securenet
+      attrs << "=address-list=#{SECURENET_LIST}"
+    elsif existing_id
+      attrs << '=address-list='
+    end
 
     reply =
       if existing_id
@@ -82,4 +91,3 @@ class HotspotPackageSyncer
     end
   end
 end
-

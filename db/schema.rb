@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_10_204120) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_12_144053) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -193,6 +193,43 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_204120) do
     t.string "ad_format", default: "image"
     t.integer "impressions_count", default: 0, null: false
     t.integer "clicks_count", default: 0, null: false
+  end
+
+  create_table "adguard_clients", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "name", null: false
+    t.string "identifier", null: false
+    t.string "kind", default: "manual"
+    t.bigint "subscriber_id"
+    t.boolean "safe_search", default: true
+    t.boolean "safe_browsing", default: true
+    t.boolean "parental", default: false
+    t.boolean "enforced", default: true
+    t.jsonb "blocked_services", default: []
+    t.string "sync_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "name"], name: "index_adguard_clients_on_account_id_and_name", unique: true
+    t.index ["account_id"], name: "index_adguard_clients_on_account_id"
+  end
+
+  create_table "adguard_settings", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "nas_router_id"
+    t.string "disk", default: "usb1"
+    t.string "container_ip", default: "172.18.8.2"
+    t.string "gateway_ip", default: "172.18.8.1"
+    t.integer "web_port", default: 8082
+    t.integer "setup_port", default: 8083
+    t.string "username"
+    t.string "password"
+    t.string "platform_ip"
+    t.string "hotspot_cidr"
+    t.boolean "installed", default: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_adguard_settings_on_account_id"
+    t.index ["nas_router_id"], name: "index_adguard_settings_on_nas_router_id"
   end
 
   create_table "admin_settings", force: :cascade do |t|
@@ -898,6 +935,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_204120) do
     t.boolean "loyalty_redeemable", default: false, null: false
     t.integer "loyalty_points_cost"
     t.string "mikrotik_profile_name"
+    t.boolean "securenet", default: false, null: false
     t.index ["enabled"], name: "index_hotspot_packages_on_enabled"
     t.index ["name"], name: "index_hotspot_packages_on_name"
   end
@@ -2479,6 +2517,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_10_204120) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "ad_events", "accounts"
   add_foreign_key "ad_events", "ad_settings"
+  add_foreign_key "adguard_clients", "accounts"
+  add_foreign_key "adguard_settings", "accounts"
+  add_foreign_key "adguard_settings", "nas_routers"
   add_foreign_key "appearance_settings", "accounts"
   add_foreign_key "collector_bag_movements", "accounts"
   add_foreign_key "collector_bag_movements", "collector_buildings"

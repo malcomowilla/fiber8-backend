@@ -814,6 +814,9 @@ class HotspotPackagesController < ApplicationController
       :enabled,
       :idle_timeout_value,
       :idle_timeout_unit,
+      :enabled,
+      :securenet,
+      :idle_timeout_value,
 
       weekdays: [],
     )

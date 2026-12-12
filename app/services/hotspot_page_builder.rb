@@ -394,6 +394,15 @@ end
            color:var(--on-btn); background:linear-gradient(135deg, var(--btn-primary), var(--btn-secondary)); }
 .loy-lock { font-size:13px; font-weight:700; opacity:.85; }
 
+       .pkg-securenet { display: block; border-width: 2px; border-color: var(--primary); padding: 16px;
+        background: color-mix(in srgb, var(--primary) 12%, transparent); }
+      .sn-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+      .sn-badge { font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+        background: color-mix(in srgb, var(--accent) 30%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); }
+      .sn-price { font-size: 20px; font-weight: 800; }
+      .sn-list { list-style: none; margin: 10px 0; display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+      .sn-foot { font-size: 13px; }
+
 
 
     CSS
@@ -887,6 +896,24 @@ function isValidMac(mac) {
           '</div>';
         }
 
+
+
+        function securenetCardHtml(p) {
+          return '<div class="pkg pkg-securenet" data-pkg="' + p.id + '">' +
+            '<div class="sn-head"><span class="sn-badge">🛡️ SecureNet · Protected internet</span><span class="sn-price">Ksh ' + esc(p.price) + '</span></div>' +
+            '<div><strong>' + esc(p.name) + '</strong> · <small>' + esc(p.valid || '') + '</small></div>' +
+            '<ul class="sn-list">' +
+              '<li>✅ Blocks adult and harmful websites</li>' +
+              '<li>✅ Safe Search on Google, Bing and YouTube</li>' +
+              '<li>✅ Protects you from malware, phishing and scams</li>' +
+              '<li>✅ Blocks intrusive ads and trackers</li>' +
+            '</ul>' +
+            '<div class="sn-foot">Slightly higher price for a safer, cleaner, ad-light internet.</div>' +
+          '</div>';
+        }
+
+
+
         function packagesSectionHtml() {
           if (!cfg.features.show_packages) return '';
           if (!state.packagesLoaded) {
@@ -904,11 +931,16 @@ function isValidMac(mac) {
             ? '<div class="section-heading">Buy a Package</div><div class="section-sub">Choose a package, pay with M-Pesa and get connected instantly</div>'
             : '';
 
-          const list = paidPkgs.map(p => \`
-            <div class="pkg" data-pkg="\${p.id}">
-              <div><strong>\${p.name}</strong>\${isMock ? '<span class="mock-tag">Sample</span>' : ''}<br><small>\${p.valid || ''}</small></div>
-              <div><strong>Ksh \${p.price}</strong></div>
-            </div>\`).join('');
+          
+                      const snPkgs = paidPkgs.filter(p => p.securenet);
+          const normalPkgs = paidPkgs.filter(p => !p.securenet);
+          const list = snPkgs.map(securenetCardHtml).join('') + normalPkgs.map(p => `
+            <div class="pkg" data-pkg="${p.id}">
+              <div><strong>${p.name}</strong>${isMock ? '<span class="mock-tag">Sample</span>' : ''}<br><small>${p.valid || ''}</small></div>
+              <div><strong>Ksh ${p.price}</strong></div>
+            </div>`).join('');
+            
+
           const empty = !state.packages.length
             ? '<p style="color:var(--text);font-size:14px;padding:8px 0;">No packages configured yet.</p>'
             : '';
