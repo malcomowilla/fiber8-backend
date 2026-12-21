@@ -194,10 +194,15 @@ development:
     subscription_expiry_reminder_job:
         class: SubscriptionExpiryReminderJob
         cron: "*/4 * * * *"
+
+
     rad_sessions_job:
       class: RadSessionsJob
-      cron: "*/1 * * * *"
-      # every: ["20s"]
+      every: ["40s"]
+
+
+
+
       # queue: radacct
     # generate_clients_conf_job:
     #   class: GenerateClientsConfJob
