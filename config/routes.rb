@@ -219,6 +219,15 @@ end
 
 
 
+get    '/api/app/routers',   to: 'hotspot_app#routers'
+post   '/api/app/login',     to: 'hotspot_app#login'
+delete '/api/app/logout',    to: 'hotspot_app#logout'
+post   '/api/app/fcm_token', to: 'hotspot_app#fcm_token'
+post   '/api/app/locate',    to: 'hotspot_app#locate'
+get    '/api/app/dashboard', to: 'hotspot_app#dashboard'
+get    '/api/app/purchases', to: 'hotspot_app#purchases'
+get    '/api/app/tv_devices', to: 'hotspot_app#tv_devices'
+
 
 get    '/api/adguard/settings',      to: 'adguard#settings'
 patch  '/api/adguard/settings',      to: 'adguard#update_settings'

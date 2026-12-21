@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_12_144053) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_21_151358) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -228,6 +228,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_12_144053) do
     t.boolean "installed", default: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "container_name", default: "AdGuardHome"
+    t.integer "container_web_port", default: 80
+    t.string "access_mode", default: "nat"
     t.index ["account_id"], name: "index_adguard_settings_on_account_id"
     t.index ["nas_router_id"], name: "index_adguard_settings_on_nas_router_id"
   end
@@ -764,6 +767,22 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_12_144053) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "account_id"
+  end
+
+  create_table "hotspot_app_sessions", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "phone", null: false
+    t.string "device_id", null: false
+    t.string "token_digest", null: false
+    t.string "fcm_token"
+    t.string "platform"
+    t.datetime "last_seen_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "phone"], name: "index_hotspot_app_sessions_on_account_id_and_phone"
+    t.index ["account_id"], name: "index_hotspot_app_sessions_on_account_id"
+    t.index ["fcm_token"], name: "index_hotspot_app_sessions_on_fcm_token"
+    t.index ["token_digest"], name: "index_hotspot_app_sessions_on_token_digest", unique: true
   end
 
   create_table "hotspot_blocked_numbers", force: :cascade do |t|
@@ -2540,6 +2559,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_12_144053) do
   add_foreign_key "collector_transactions", "collector_customers"
   add_foreign_key "default_system_ad_settings", "accounts"
   add_foreign_key "grace_period_settings", "accounts"
+  add_foreign_key "hotspot_app_sessions", "accounts"
   add_foreign_key "hotspot_blocked_numbers", "accounts"
   add_foreign_key "hotspot_loyalty_activities", "accounts"
   add_foreign_key "hotspot_loyalty_activities", "hotspot_loyalty_points"

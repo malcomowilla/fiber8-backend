@@ -693,20 +693,32 @@ if session&.payment_type == 'device_binding'
       nas_router_tv_package = NasRouter.find_by(id: tv_plan.nas_router_id,
        account_id: tv_plan.account_id)
 
-  binding = IpBinding.create!(
-    name:        session&.device_name,
-    mac:         session&.device_mac,
-    package:     tv_plan&.name,
-    ip:          session&.ip,
-    tv_plan_id:  tv_plan&.id,
-    phone:       session&.phone_number,
-    source:      'tv_plan_purchase',
-    status:      'active',
-    device_type: session&.device_type,
-    account_id:  session&.account_id,
-    router_id:   nas_router_tv_package&.id,
-    expiry:      tv_plan ? tv_plan_expiration(tv_plan) : nil
-  )
+    mac_norm = session.device_mac.to_s.upcase.gsub('-', ':')
+  binding  = IpBinding.where(account_id: session.account_id).where('UPPER(mac) = ?', mac_norm).first
+  renewal_base = [Time.zone.parse(binding&.expiry.to_s) || Time.current, Time.current].max
+  new_expiry   = tv_plan ? tv_plan_expiration(tv_plan, renewal_base) : nil
+
+  if binding
+    binding.update!(
+      package: tv_plan&.name, tv_plan_id: tv_plan&.id, phone: session.phone_number,
+      status: 'active', expiry: new_expiry, router_id: nas_router_tv_package&.id
+    )
+  else
+    binding = IpBinding.create!(
+      name:        session&.device_name,
+      mac:         mac_norm,
+      package:     tv_plan&.name,
+      ip:          session&.ip,
+      tv_plan_id:  tv_plan&.id,
+      phone:       session&.phone_number,
+      source:      'tv_plan_purchase',
+      status:      'active',
+      device_type: session&.device_type,
+      account_id:  session&.account_id,
+      router_id:   nas_router_tv_package&.id,
+      expiry:      new_expiry
+    )
+  end
 
   HotspotMpesaRevenue.create!(
     amount: data["TransAmount"], voucher: "DEVICE-#{binding.mac}",
@@ -745,7 +757,13 @@ broadcast_hotspot_payment(
 
     end
   end
-  send_tv_plan_confirmation_sms(binding, tv_plan, session)   # ← NEW: was defined but never called
+  send_tv_plan_confirmation_sms(binding, tv_plan, session)  
+  
+  HotspotPushService.notify_phone(
+  account_id: session.account_id, phone: session.phone_number,
+  title: 'TV plan active 📺', body: "#{tv_plan&.name} is active for #{binding.name}.",
+  data: { type: 'tv' }
+)# ← NEW: was defined but never called
 
   session.update!(connected: true, status: 'used', paid: true)
   head :ok
@@ -819,7 +837,11 @@ SendSmsHotspotService.send_sms(voucher.voucher, data, session.checkout_request_i
 
 
 
-
+HotspotPushService.notify_phone(
+  account_id: session.account_id, phone: session.phone_number,
+  title: 'Payment received ✅', body: "#{session.hotspot_package} is active. Enjoy!",
+  data: { type: 'payment' }
+)
 
 broadcast_hotspot_payment(
   account_id: session.account_id,
@@ -3227,7 +3249,7 @@ end
 
 
 
-def tv_plan_expiration(tv_plan)
+def tv_plan_expiration(tv_plan, from = Time.current)
   seconds =
     case tv_plan.validity_period_units.to_s.downcase
     when 'minutes' then tv_plan.validity.to_i.minutes
@@ -3236,7 +3258,7 @@ def tv_plan_expiration(tv_plan)
     else 0.seconds
     end
 
-  (Time.current + seconds).strftime("%Y-%m-%d %H:%M:%S")
+  (from + seconds).strftime("%Y-%m-%d %H:%M:%S")
 end
 
 
