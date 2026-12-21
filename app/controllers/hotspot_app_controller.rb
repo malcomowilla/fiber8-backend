@@ -62,11 +62,6 @@ class HotspotAppController < ApplicationController
 
   # ── authenticated (tenant comes from the token) ──────────────────────
 
-  # GET /api/app/routers  → ["Maseno", "Lunda"]
-  def routers
-    render json: NasRouter.order(:name).pluck(:name)
-  end
-
   def logout
     @app_session.destroy
     head :no_content
@@ -77,27 +72,37 @@ class HotspotAppController < ApplicationController
     head :no_content
   end
 
-  # POST /api/app/locate { ip }  → which router(s) currently see this phone
+  # POST /api/app/locate { ip }
+  # Tells the app which router to use. The customer never chooses.
+  #   on_wifi: true  -> this phone is currently connected through that router
+  #   on_wifi: false -> router comes from the customer's own purchase history
   def locate
     ip = params[:ip].to_s
-    return render json: { routers: [] } unless ip.match?(/\A\d{1,3}(\.\d{1,3}){3}\z/)
+    hit = nil
 
-    found = []
-    NasRouter.all.each do |nas|
-      client = nil
-      begin
-        client = RouterosApiClient.new(nas.ip_address, nas.username.to_s, nas.password.to_s, timeout: 3)
-        client.connect
-        reply = client.talk(['/ip/hotspot/host/print', "?address=#{ip}"])
-        row = reply.find { |s| s.first == '!re' }
-        found << { name: nas.name, mac: sentence_to_hash(row)['mac-address'].to_s.upcase } if row
-      rescue StandardError => e
-        Rails.logger.info "app locate: router #{nas.ip_address}: #{e.class} #{e.message}"
-      ensure
-        client&.close
+    if ip.match?(/\A\d{1,3}(\.\d{1,3}){3}\z/)
+      NasRouter.all.each do |nas|
+        client = nil
+        begin
+          client = RouterosApiClient.new(nas.ip_address, nas.username.to_s, nas.password.to_s, timeout: 3)
+          client.connect
+          reply = client.talk(['/ip/hotspot/host/print', "?address=#{ip}"])
+          row = reply.find { |s| s.first == '!re' }
+          hit = { name: nas.name, mac: sentence_to_hash(row)['mac-address'].to_s.upcase } if row
+        rescue StandardError => e
+          Rails.logger.info "app locate: router #{nas.ip_address}: #{e.class} #{e.message}"
+        ensure
+          client&.close
+        end
+        break if hit
       end
     end
-    render json: { routers: found }
+
+    if hit
+      render json: { router: hit[:name], mac: hit[:mac], on_wifi: true }
+    else
+      render json: { router: home_router_name, mac: nil, on_wifi: false }
+    end
   end
 
   # GET /api/app/dashboard
@@ -185,6 +190,27 @@ class HotspotAppController < ApplicationController
     if session.last_seen_at.nil? || session.last_seen_at < 10.minutes.ago
       session.update_column(:last_seen_at, Time.current)
     end
+  end
+
+  # The router this customer belongs to, worked out from their own data:
+  # their latest purchase -> package -> nas_router.
+  def home_router_name
+    return NasRouter.first.name if NasRouter.count == 1
+
+    HotspotVoucher.where(phone: @candidates).includes(:hotspot_package)
+                  .order(created_at: :desc).limit(5).each do |v|
+      pkg = v.hotspot_package || HotspotPackage.find_by(name: v.package)
+      return pkg.nas_router if pkg&.nas_router.present?
+    end
+
+    last_pkg = HotspotLoyaltyPoint.where(phone: @candidates).order(last_purchase_at: :desc).pick(:last_package)
+    if last_pkg.present?
+      name = HotspotPackage.find_by(name: last_pkg)&.nas_router
+      return name if name.present?
+    end
+
+    rid = IpBinding.where(phone: @candidates).order(created_at: :desc).pick(:router_id)
+    NasRouter.find_by(id: rid)&.name if rid
   end
 
   # Accounts (ISPs) that know this phone number. Runs outside tenant scope.
