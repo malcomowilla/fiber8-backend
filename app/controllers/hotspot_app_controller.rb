@@ -1,16 +1,11 @@
 class HotspotAppController < ApplicationController
   set_current_tenant_through_filter
-  before_action :set_tenant
-  before_action :authenticate_app!, except: %i[login routers]
+  before_action :authenticate_app!, except: :login
 
   # ── public ───────────────────────────────────────────────────────────
 
-  # GET /api/app/routers  → ["Maseno", "Lunda"]
-  def routers
-    render json: NasRouter.order(:name).pluck(:name)
-  end
-
-  # POST /api/app/login  { phone, device_id, platform }
+  # POST /api/app/login { phone, device_id, platform, account_id? }
+  # No tenant yet: the tenant is found from the phone number.
   def login
     key = "app_login:#{request.remote_ip}"
     attempts = Rails.cache.read(key).to_i
@@ -21,25 +16,56 @@ class HotspotAppController < ApplicationController
     return render json: { error: 'Enter a valid phone number' }, status: :unprocessable_entity unless phone
     return render json: { error: 'Device id missing' }, status: :unprocessable_entity if params[:device_id].blank?
 
-    if HotspotBlockedNumber.blocked?(ActsAsTenant.current_tenant.id, phone: phone, mac: nil)
-      return render json: { error: 'This number cannot use hotspot access on this network. Please contact support.' },
-                    status: :forbidden
-    end
-
     candidates = candidates_for(phone)
-    unless known_phone?(candidates)
+    found = accounts_for(candidates)
+    if found.empty?
       return render json: {
         error: "We couldn't find any purchase for this number. Buy a package from the hotspot page first, then sign in."
       }, status: :not_found
     end
 
-    _record, token = HotspotAppSession.issue!(
-      phone: phone, device_id: params[:device_id].to_s, platform: params[:platform].to_s.first(20)
-    )
-    render json: { token: token, phone: phone, name: customer_name(candidates) }
+    allowed = found.reject { |a| HotspotBlockedNumber.blocked?(a.id, phone: phone, mac: nil) }
+    if allowed.empty?
+      return render json: { error: 'This number cannot use hotspot access on this network. Please contact support.' },
+                    status: :forbidden
+    end
+
+    account =
+      if allowed.size == 1
+        allowed.first
+      elsif params[:account_id].present?
+        allowed.find { |a| a.id.to_s == params[:account_id].to_s }
+      end
+
+    unless account
+      if params[:account_id].blank?
+        # Same number at several ISPs: let the customer tap their network.
+        return render json: { choose: allowed.map { |a| { id: a.id, name: isp_name(a) } } }
+      end
+      return render json: { error: 'Please choose your network again' }, status: :unprocessable_entity
+    end
+
+    ActsAsTenant.with_tenant(account) do
+      _record, token = HotspotAppSession.issue!(
+        phone: phone, device_id: params[:device_id].to_s, platform: params[:platform].to_s.first(20)
+      )
+      render json: {
+        token: token,
+        phone: phone,
+        name: customer_name(candidates),
+        subdomain: account.subdomain,
+        domain: platform_domain_for(account),
+        company: isp_name(account)
+      }
+    end
   end
 
-  # ── authenticated ────────────────────────────────────────────────────
+  # ── authenticated (tenant comes from the token) ──────────────────────
+
+  # GET /api/app/routers  → ["Maseno", "Lunda"]
+  def routers
+    render json: NasRouter.order(:name).pluck(:name)
+  end
 
   def logout
     @app_session.destroy
@@ -147,22 +173,39 @@ class HotspotAppController < ApplicationController
 
   private
 
-  def set_tenant
-    @account = Account.find_by(subdomain: request.headers['X-Subdomain'])
-    return render json: { error: 'Invalid tenant' }, status: :not_found unless @account
-    ActsAsTenant.current_tenant = @account
-  end
-
   def authenticate_app!
     token = request.headers['Authorization'].to_s.delete_prefix('Bearer ').strip
-    @app_session = token.present? ? HotspotAppSession.authenticate(token) : nil
-    return render json: { error: 'Please sign in again' }, status: :unauthorized unless @app_session
+    session = token.present? ? ActsAsTenant.without_tenant { HotspotAppSession.authenticate(token) } : nil
+    return render json: { error: 'Please sign in again' }, status: :unauthorized unless session
 
-    @phone = @app_session.phone
+    ActsAsTenant.current_tenant = session.account
+    @app_session = session
+    @phone = session.phone
     @candidates = candidates_for(@phone)
-    if @app_session.last_seen_at.nil? || @app_session.last_seen_at < 10.minutes.ago
-      @app_session.update_column(:last_seen_at, Time.current)
+    if session.last_seen_at.nil? || session.last_seen_at < 10.minutes.ago
+      session.update_column(:last_seen_at, Time.current)
     end
+  end
+
+  # Accounts (ISPs) that know this phone number. Runs outside tenant scope.
+  def accounts_for(candidates)
+    ids = ActsAsTenant.without_tenant do
+      HotspotVoucher.where(phone: candidates).distinct.pluck(:account_id) +
+        HotspotMpesaRevenue.where(phone_number: candidates).distinct.pluck(:account_id) +
+        HotspotLoyaltyPoint.where(phone: candidates).distinct.pluck(:account_id) +
+        IpBinding.where(phone: candidates).distinct.pluck(:account_id)
+    end
+    Account.where(id: ids.compact.uniq).to_a
+  end
+
+  def isp_name(account)
+    name = ActsAsTenant.without_tenant { CompanySetting.find_by(account_id: account.id)&.company_name }
+    name.presence || account.subdomain
+  end
+
+  # Same rule as hotspot_portal_url in HotspotVouchersController
+  def platform_domain_for(account)
+    account.respond_to?(:platform_domain) && account.platform_domain.present? ? account.platform_domain : 'aitechs.co.ke'
   end
 
   def canonical_phone(raw)
@@ -173,13 +216,6 @@ class HotspotAppController < ApplicationController
   def candidates_for(phone)
     last9 = phone.to_s.gsub(/\D/, '')[-9..]
     ["0#{last9}", "254#{last9}", "+254#{last9}", last9]
-  end
-
-  def known_phone?(c)
-    HotspotVoucher.where(phone: c).exists? ||
-      HotspotMpesaRevenue.where(phone_number: c).exists? ||
-      HotspotLoyaltyPoint.where(phone: c).exists? ||
-      IpBinding.where(phone: c).exists?
   end
 
   def customer_name(c)
@@ -223,4 +259,3 @@ class HotspotAppController < ApplicationController
     end
   end
 end
-
