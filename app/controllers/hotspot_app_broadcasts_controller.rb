@@ -26,7 +26,7 @@ class HotspotAppBroadcastsController < ApplicationController
     )
 
     if note.save
-      HotspotAppBroadcastJob.perform_async(note.id, ActsAsTenant.current_tenant.id)
+      HotspotAppBroadcastJob.perform_later(note.id, ActsAsTenant.current_tenant.id)
       ActivtyLog.create(action: 'create', ip: request.remote_ip,
         description: "Sent app broadcast: #{note.title}",
         user_agent: request.user_agent, user: current_user.username || current_user.email,
