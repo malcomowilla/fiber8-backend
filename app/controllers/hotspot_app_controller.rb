@@ -2,10 +2,6 @@ class HotspotAppController < ApplicationController
   set_current_tenant_through_filter
   before_action :authenticate_app!, except: :login
 
-  # ── public ───────────────────────────────────────────────────────────
-
-  # POST /api/app/login { phone, device_id, platform, account_id? }
-  # No tenant yet: the tenant is found from the phone number.
   def login
     key = "app_login:#{request.remote_ip}"
     attempts = Rails.cache.read(key).to_i
