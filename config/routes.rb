@@ -218,6 +218,10 @@ resources :nas_routers, path: 'nas_routers' do
 end
 
 
+get  '/api/app/notifications',      to: 'hotspot_app_inbox#index'
+get  '/api/hotspot_app_broadcasts', to: 'hotspot_app_broadcasts#index'
+post '/api/hotspot_app_broadcasts', to: 'hotspot_app_broadcasts#create'
+
 
 get    '/api/app/routers',   to: 'hotspot_app#routers'
 post   '/api/app/login',     to: 'hotspot_app#login'

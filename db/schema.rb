@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_21_151358) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_30_103458) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -767,6 +767,19 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_151358) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "account_id"
+  end
+
+  create_table "hotspot_app_notifications", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "title", null: false
+    t.text "body", null: false
+    t.string "kind", default: "broadcast", null: false
+    t.string "sent_by"
+    t.integer "sent_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "created_at"], name: "index_hotspot_app_notifications_on_account_id_and_created_at"
+    t.index ["account_id"], name: "index_hotspot_app_notifications_on_account_id"
   end
 
   create_table "hotspot_app_sessions", force: :cascade do |t|
@@ -2559,6 +2572,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_151358) do
   add_foreign_key "collector_transactions", "collector_customers"
   add_foreign_key "default_system_ad_settings", "accounts"
   add_foreign_key "grace_period_settings", "accounts"
+  add_foreign_key "hotspot_app_notifications", "accounts"
   add_foreign_key "hotspot_app_sessions", "accounts"
   add_foreign_key "hotspot_blocked_numbers", "accounts"
   add_foreign_key "hotspot_loyalty_activities", "accounts"
