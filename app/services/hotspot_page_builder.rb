@@ -1,4 +1,6 @@
 class HotspotPageBuilder
+    include HotspotAppDownload   
+
    def initialize(account, design_override: nil, platform_domain: nil, router_name: nil, broadcast_override: nil)
     @account = account
     @settings = account.hotspot_setting
