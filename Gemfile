@@ -259,3 +259,5 @@ gem 'roo'
 gem "solid_queue", "~> 1.6"
 
 gem 'googleauth'
+
+
