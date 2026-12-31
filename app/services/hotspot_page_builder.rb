@@ -10,7 +10,9 @@ class HotspotPageBuilder
     @router_name = router_name
     @broadcast_override = broadcast_override
   end
-  def compile(preview: false)
+
+
+    def compile(preview: false)
     @preview = preview
     styles = HotspotPageStyles.new(@design)
     <<~HTML
@@ -22,7 +24,8 @@ class HotspotPageBuilder
         <title>#{header["title"] || @settings&.hotspot_name}</title>
         #{google_font_link}
         <style>#{compiled_css}
-        #{styles.css}</style>
+        #{styles.css}
+        #{app_download_css}</style>
       </head>
       <body>
         <div id="app">#{skeleton_html}</div>
@@ -31,6 +34,7 @@ class HotspotPageBuilder
         </script>
         <script>#{compiled_js}</script>
         <script>#{styles.js}</script>
+        <script>#{app_download_js}</script>
       </body>
       </html>
     HTML
@@ -410,7 +414,7 @@ end
     CSS
   end
 
-  def skeleton_html
+    def skeleton_html
     logo_src = absolute_url(header["logo_url"])
     logo = (header["show_logo"] != false && logo_src.present?) ? %(<img class="logo" src="#{logo_src}" alt="" onerror="this.style.display='none'">) : ""
     wifi_icon = header["show_wifi_icon"] != false ? %(<div class="wifi-badge">📶</div>) : ""
@@ -425,12 +429,13 @@ end
           <h1>#{title}</h1>
           <p>#{header["tagline"] || "Connect to the internet"}</p>
         </div>
-         <div id="support-top"></div>
+        <div id="support-top"></div>
         <div id="broadcast-root"></div>
         <div id="promo-root" class="panel"></div>
         <div id="tv-promo-root" class="panel"></div>
         <div class="tabs" id="tabs"></div>
         <div class="panel" id="panel"></div>
+        #{app_download_html}
         <div class="footer" id="footer"></div>
       </div>
       <div id="fx-root"></div>
