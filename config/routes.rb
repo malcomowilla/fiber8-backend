@@ -218,6 +218,12 @@ resources :nas_routers, path: 'nas_routers' do
 end
 
 
+post   '/api/app/fcm_token',                to: 'hotspot_app_connection#fcm_token'
+get    '/api/app/status',                   to: 'hotspot_app_connection#status'
+post   '/api/app/disconnect',               to: 'hotspot_app_connection#disconnect'
+delete '/api/hotspot_app_broadcasts/:id',   to: 'hotspot_app_broadcasts#destroy'
+post   '/api/hotspot_app_broadcasts/test',  to: 'hotspot_app_broadcasts#send_test'
+
 get  '/api/app/notifications',      to: 'hotspot_app_inbox#index'
 get  '/api/hotspot_app_broadcasts', to: 'hotspot_app_broadcasts#index'
 post '/api/hotspot_app_broadcasts', to: 'hotspot_app_broadcasts#create'

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_30_103458) do
+ActiveRecord::Schema[7.2].define(version: 2027_01_01_093733) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -778,6 +778,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_30_103458) do
     t.integer "sent_count", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "sent_at"
+    t.integer "device_count", default: 0, null: false
     t.index ["account_id", "created_at"], name: "index_hotspot_app_notifications_on_account_id_and_created_at"
     t.index ["account_id"], name: "index_hotspot_app_notifications_on_account_id"
   end
